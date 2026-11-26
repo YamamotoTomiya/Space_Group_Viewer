@@ -82,6 +82,104 @@
     });
   }
   function clearGroup(g) { while (g.children.length) { var c = g.children[0]; g.remove(c); disposeTree(c); } }
+  function buildInstanced(geo, mat, n) {
+    var m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
+    m.count = n; m.frustumCulled = false;
+    return m;
+  }
+  /** quaternion so that crystal direction `dir` points at the viewer and `up` points up */
+  function quatFor(dir, up) {
+    var z = V3(SG.vnorm(dir)), x = new THREE.Vector3().crossVectors(V3(up), z);
+    if (x.lengthSq() < 1e-8) x.crossVectors(new THREE.Vector3(0.3, 1, 0.2), z);
+    x.normalize();
+    var y = new THREE.Vector3().crossVectors(z, x);
+    var m = new THREE.Matrix4().set(x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, 0, 0, 0, 1);
+    return new THREE.Quaternion().setFromRotationMatrix(m);
+  }
+  /** the standard oblique view of a cell with basis vectors [a, b, c]: a towards the viewer, c up, slightly turned */
+  function standardQuat(basis) {
+    var q = quatFor(basis[0], basis[2]);
+    var ry = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -24 * Math.PI / 180);
+    var rx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 14 * Math.PI / 180);
+    return rx.multiply(ry).multiply(q);
+  }
+  function addLights(scene) {
+    scene.add(new THREE.AmbientLight(0xffffff, 0.66));
+    var d1 = new THREE.DirectionalLight(0xffffff, 0.52); d1.position.set(0.5, 0.8, 1); scene.add(d1);
+    var d2 = new THREE.DirectionalLight(0xffffff, 0.16); d2.position.set(-0.8, -0.3, 0.6); scene.add(d2);
+  }
+
+  // ---------------------------------------------------------------- thumbnails
+  /** Small off-screen renderer for structure thumbnails: unit cell, atoms and bonds in the standard view,
+   *  on a transparent background. One instance draws any number of pictures; dispose() frees the GL context. */
+  function Thumbs(px) {
+    this.px = px;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(px, px, false);
+    this.renderer.setClearColor(0x000000, 0);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 500);
+    this.camera.position.set(0, 0, 100);
+    addLights(this.scene);
+    this.root = new THREE.Group(); this.scene.add(this.root);
+    this.content = new THREE.Group(); this.root.add(this.content);
+    this.geoSphere = new THREE.SphereGeometry(1, 20, 14); this.geoSphere.userData.shared = true;
+    this.geoCyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false); this.geoCyl.userData.shared = true;
+  }
+  /** A: cell matrix (columns a, b, c); data: {spheres, sticks} as for Viewer.setAtoms; target: a 2D canvas to copy into */
+  Thumbs.prototype.draw = function (A, data, target) {
+    var basis = [[A[0][0], A[1][0], A[2][0]], [A[0][1], A[1][1], A[2][1]], [A[0][2], A[1][2], A[2][2]]];
+    var ctr = SG.vscale(SG.vadd(SG.vadd(basis[0], basis[1]), basis[2]), 0.5), q = standardQuat(basis);
+    clearGroup(this.content);
+    this.root.quaternion.copy(q);
+    this.content.position.set(-ctr[0], -ctr[1], -ctr[2]);
+
+    // frame the picture on what is drawn (cell and atoms), as seen in this orientation
+    var v = new THREE.Vector3(), lo = [1e9, 1e9], hi = [-1e9, -1e9], corners = [];
+    function grow(p, r) {
+      v.set(p[0] - ctr[0], p[1] - ctr[1], p[2] - ctr[2]).applyQuaternion(q);
+      lo[0] = Math.min(lo[0], v.x - r); hi[0] = Math.max(hi[0], v.x + r);
+      lo[1] = Math.min(lo[1], v.y - r); hi[1] = Math.max(hi[1], v.y + r);
+    }
+    for (var i = 0; i < 8; i++) { corners.push(SG.mvec(A, [i & 1, (i >> 1) & 1, (i >> 2) & 1])); grow(corners[i], 0); }
+    data.spheres.forEach(function (s) { grow(s.p, s.r); });
+    var half = Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 * 1.06, cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2;
+    this.camera.left = cx - half; this.camera.right = cx + half; this.camera.top = cy + half; this.camera.bottom = cy - half;
+    this.camera.updateProjectionMatrix();
+
+    var col = new THREE.Color();
+    if (data.spheres.length) {
+      var sm = buildInstanced(this.geoSphere, new THREE.MeshPhongMaterial({ shininess: 55, specular: 0x333333 }), data.spheres.length);
+      data.spheres.forEach(function (s, k) {
+        tmpM.makeScale(s.r, s.r, s.r).setPosition(s.p[0], s.p[1], s.p[2]);
+        sm.setMatrixAt(k, tmpM); sm.setColorAt(k, col.set(s.color));
+      });
+      this.content.add(sm);
+    }
+    var E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]];
+    var edge = half * 0.011, n = data.sticks.length + E.length;
+    var cm = buildInstanced(this.geoCyl, new THREE.MeshPhongMaterial({ shininess: 30, specular: 0x222222 }), n);
+    data.sticks.forEach(function (s, k) { cm.setMatrixAt(k, stickMatrix(s.a, s.b, s.r, tmpM)); cm.setColorAt(k, col.set(s.color)); });
+    E.forEach(function (e, k) {   // a mid grey that reads on light and on dark cards
+      cm.setMatrixAt(data.sticks.length + k, stickMatrix(corners[e[0]], corners[e[1]], edge, tmpM));
+      cm.setColorAt(data.sticks.length + k, col.set(0x8a94a6));
+    });
+    this.content.add(cm);
+
+    this.renderer.render(this.scene, this.camera);
+    if (target) {
+      var ctx = target.getContext('2d');
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.drawImage(this.renderer.domElement, 0, 0, target.width, target.height);
+    }
+  };
+  Thumbs.prototype.dispose = function () {
+    clearGroup(this.content);
+    this.geoSphere.dispose(); this.geoCyl.dispose();
+    this.renderer.dispose();
+    if (this.renderer.forceContextLoss) this.renderer.forceContextLoss();
+  };
 
   // ---------------------------------------------------------------- Viewer
   function Viewer(wrap) {
@@ -94,9 +192,7 @@
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 500);
     this.camera.position.set(0, 0, 100);
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.66));
-    var d1 = new THREE.DirectionalLight(0xffffff, 0.52); d1.position.set(0.5, 0.8, 1); this.scene.add(d1);
-    var d2 = new THREE.DirectionalLight(0xffffff, 0.16); d2.position.set(-0.8, -0.3, 0.6); this.scene.add(d2);
+    addLights(this.scene);
 
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.content = new THREE.Group(); this.root.add(this.content);
@@ -353,11 +449,6 @@
   };
 
   // ---------------------------------------------------------------- atoms
-  function buildInstanced(geo, mat, n) {
-    var m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
-    m.count = n; m.frustumCulled = false;
-    return m;
-  }
   /** data: {spheres:[{p,r,color,id}], sticks:[{a,b,r,color}]} ; id >= 0 makes a sphere pickable */
   P.setAtoms = function (data) {
     clearGroup(this.gAtoms);
@@ -473,21 +564,8 @@
   P.isPlaying = function () { return !!this.anim; };
 
   // ---------------------------------------------------------------- orientation
-  /** quaternion so that crystal direction `dir` points at the viewer and `up` points up */
-  P._quatFor = function (dir, up) {
-    var z = V3(SG.vnorm(dir)), x = new THREE.Vector3().crossVectors(V3(up), z);
-    if (x.lengthSq() < 1e-8) x.crossVectors(new THREE.Vector3(0.3, 1, 0.2), z);
-    x.normalize();
-    var y = new THREE.Vector3().crossVectors(z, x);
-    var m = new THREE.Matrix4().set(x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, 0, 0, 0, 1);
-    return new THREE.Quaternion().setFromRotationMatrix(m);
-  };
-  P.standardQuat = function () {
-    var q = this._quatFor(this.basis[0], this.basis[2]);
-    var ry = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -24 * Math.PI / 180);
-    var rx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 14 * Math.PI / 180);
-    return rx.multiply(ry).multiply(q);
-  };
+  P._quatFor = function (dir, up) { return quatFor(dir, up); };
+  P.standardQuat = function () { return standardQuat(this.basis); };
   P.setView = function (name, instant) {
     var q, b = this.basis;
     // same orientation as the 2D projection (and as ITA): looking against the axis with the origin
@@ -641,5 +719,5 @@
     else if (!p && this.onPickNothing) this.onPickNothing();
   };
 
-  global.SGViewer = { Viewer: Viewer, PALETTE: PALETTE, elementColor: elementColor, hex: hex };
+  global.SGViewer = { Viewer: Viewer, Thumbs: Thumbs, PALETTE: PALETTE, elementColor: elementColor, hex: hex };
 })(window);

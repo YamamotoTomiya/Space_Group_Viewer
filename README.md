@@ -8,11 +8,11 @@ It was inspired by [The 32 Crystal Classes in 3D](https://crystalsymmetry.github
 
 ## Features
 
+- **A gallery of 50 real crystal structures** — the start page opens on rock salt in the 3D view, above a row of cards with a small 3D picture of every structure: diamond, α-quartz, rutile, perovskite, calcite, garnet, urea and others. Clicking the *Real structures* tab a second time opens all 50 as a grid, and the page title leads back to the start.
 - **All 230 space groups** — pick one from the crystal-system tabs (grouped by point group), search by number or symbol (`62`, `Pnma`, `P21/c`, `D2h`), or step through with the ← → keys.
 - **Symmetry elements in 3D** — rotation axes, screw axes (dashed), rotoinversion axes, mirror planes, glide planes (dashed edge, with an arrow for the glide vector) and inversion centres. Each kind can be switched on and off, labelled, and viewed along the axis or edge-on.
 - **General and special positions** — move a test atom with the x, y, z sliders and all equivalent positions follow; on a symmetry element the copies merge. Any of the 1731 Wyckoff positions can be selected, with its multiplicity and site symmetry.
 - **Animated symmetry operations** — click an operation (or the ▶ of a symmetry element) and a copy of the structure is carried continuously onto the original by the screw motion, reflection, inversion and so on.
-- **50 real crystal structures** — rock salt, diamond, α-quartz, rutile, perovskite, calcite, garnet, urea and others.
 - **Projections** — 2D diagrams along a, b and c with symbols modelled on *International Tables for Crystallography*, Vol. A (ITA), including heights and handedness.
 - **Quiz** — identify the space group of a pattern whose symmetry elements are hidden.
 - Light and dark themes; works on phones.
@@ -50,7 +50,7 @@ All paths are relative, so the repository can have any name.
 | --- | --- |
 | `index.html`, `css/style.css` | The page and its styles |
 | `js/core.js` | Space-group computations: analysis of the operations, derivation of the symmetry elements, orbits, site symmetry, Wyckoff-position identification |
-| `js/viewer.js` | 3D view and animation (three.js) |
+| `js/viewer.js` | 3D view, animation and the gallery thumbnails (three.js) |
 | `js/diagram.js` | 2D projection (SVG) |
 | `js/app.js`, `js/i18n.js` | Interface logic; English and Japanese strings |
 | `js/examples.js` | Example crystal structures |
@@ -68,7 +68,7 @@ All paths are relative, so the repository can have any name.
 
 ## Limitations
 
-- Groups with very many symmetry elements (mostly cubic ones) start with only some kinds of element shown. The toolbar, or the badge in the 3D view, shows the rest.
+- Groups with very many symmetry elements (mostly cubic ones) start with only some kinds of element shown, and real structures in such groups — including rock salt on the start page — start with none. The toolbar, or the badge in the 3D view, switches them on.
 - The 2D projection omits elements that are inclined to the viewing direction, such as the body-diagonal axes of cubic groups.
 - There are no example structures for the triclinic system.
 

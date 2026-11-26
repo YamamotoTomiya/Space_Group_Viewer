@@ -82,13 +82,33 @@
     if (!m) return false;
     var n = +m[1], ex = m[2] ? exampleById(m[2]) : null;
     if (n < 1 || n > 230) return false;
-    selectGroup(n, { example: ex && ex.sg === n ? ex : null });
+    ex = ex && ex.sg === n ? ex : null;
+    if (ex) state.tab = 7;
+    selectGroup(n, { example: ex, keepTab: !!ex });
     return true;
+  }
+  /** start page: the gallery of real structures with one of them in the 3D view */
+  var HOME = 'nacl';
+  function goHome() {
+    var ex = exampleById(HOME);
+    state.tab = 7;
+    selectGroup(ex.sg, { example: ex, keepTab: true, resetView: true });
   }
 
   // ================================================================ picker
   function renderTabs() {
     var box = $('tabs'); box.innerHTML = '';
+    // the gallery of real structures is the last tab; clicking it again opens / closes the full grid
+    var e = el('button', 'tab gtab' + (state.tab === 7 ? ' on' : ''),
+      '<span class="tn">★ ' + T('examplesTab') + '</span><span class="tr">' + T('nStructures', { n: EXD.list.length }) +
+      (state.tab === 7 ? ' <span class="chev">' + (gal.open ? '▴' : '▾') + '</span>' : '') + '</span>');
+    e.style.setProperty('--sys', 'var(--accent)');
+    e.setAttribute('role', 'tab');
+    if (state.tab === 7) { e.title = T(gal.open ? 'galLess' : 'galMore'); e.setAttribute('aria-expanded', gal.open ? 'true' : 'false'); }
+    e.onclick = function () {
+      if (state.tab === 7) gal.open = !gal.open; else state.tab = 7;
+      renderTabs(); renderChips();
+    };
     SG.SYSTEMS.forEach(function (s, i) {
       var b = el('button', 'tab' + (state.tab === i ? ' on' : ''),
         '<span class="tn">' + T(s) + '</span><span class="tr">No. ' + RANGES[i][0] + '–' + RANGES[i][1] + '</span>');
@@ -97,26 +117,20 @@
       b.onclick = function () { state.tab = i; renderTabs(); renderChips(); };
       box.appendChild(b);
     });
-    var e = el('button', 'tab' + (state.tab === 7 ? ' on' : ''),
-      '<span class="tn">★ ' + T('examplesTab') + '</span><span class="tr">' + T('nStructures', { n: EXD.list.length }) + '</span>');
-    e.style.setProperty('--sys', 'var(--accent)');
-    e.onclick = function () { state.tab = 7; renderTabs(); renderChips(); };
     box.appendChild(e);
+    var on = box.querySelector('.tab.on');    // on narrow screens the row scrolls: keep the active tab in sight
+    if (on) {
+      var l = on.offsetLeft - box.offsetLeft, r = l + on.offsetWidth;
+      if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth;
+      else if (l < box.scrollLeft) box.scrollLeft = l;
+    }
   }
   function renderChips() {
-    var box = $('chips'); box.innerHTML = '';
-    if (state.tab === 7) {
-      EXD.list.forEach(function (ex) {
-        var g = D.groups[ex.sg - 1], on = state.example && state.example.id === ex.id;
-        var c = el('button', 'chip ex' + (on ? ' on' : ''),
-          '<span class="f">' + formulaHTML(ex.formula) + '</span><span class="nm">' + ex.name[I18N.get()] + '</span>' +
-          '<span class="num">' + hm(g.hm) + '</span>');
-        c.style.setProperty('--sys', 'var(--sys' + SG.systemIndex(ex.sg) + ')');
-        c.onclick = function () { state.tab = 7; selectGroup(ex.sg, { example: ex, keepTab: true, resetView: true }); };
-        box.appendChild(c);
-      });
-      return;
-    }
+    var box = $('chips'), cls = state.tab === 7 ? (gal.open ? 'chips gal open' : 'chips gal') : 'chips';
+    var relaid = box.className !== cls;       // the picker changes height between the three layouts
+    while (box.firstChild) box.removeChild(box.firstChild);     // (the gallery node is kept and re-used)
+    if (relaid) { box.className = cls; box.scrollTop = 0; box.scrollLeft = 0; }
+    if (state.tab === 7) { renderGallery(box); if (relaid) fitCanvas(); return; }
     var r = RANGES[state.tab], cur = null, list = null;
     box.style.setProperty('--sys', 'var(--sys' + state.tab + ')');
     for (var n = r[0]; n <= r[1]; n++) {
@@ -136,6 +150,76 @@
       var top = on.offsetTop - box.offsetTop;
       if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 30) box.scrollTop = Math.max(0, top - 40);
     }
+    if (relaid) fitCanvas();
+  }
+
+  // ---------------------------------------------------------------- gallery of real structures
+  // One card per structure with a small 3D picture. The pictures are drawn once, a few per tick, by an
+  // off-screen renderer that is thrown away afterwards; the cards themselves are built once and re-used.
+  var THUMB = 72, gal = { node: null, cards: {}, heads: [], queue: null, thumbs: null, open: false };
+  function buildGallery() {
+    var root = el('div', 'gal-in'), cur = -1, row = null;
+    EXD.list.forEach(function (ex) {
+      var si = SG.systemIndex(ex.sg);
+      if (si !== cur) {
+        cur = si;
+        var sb = el('div', 'gsys'), h = el('h3');
+        sb.style.setProperty('--sys', 'var(--sys' + si + ')');
+        row = el('div', 'gcards'); sb.appendChild(h); sb.appendChild(row); root.appendChild(sb);
+        gal.heads.push({ h: h, sys: SG.SYSTEMS[si] });
+      }
+      var b = el('button', 'gcard'), cv = el('canvas'), f = el('span', 'f', formulaHTML(ex.formula)), nm = el('span', 'nm'),
+          sg = el('span', 'sg', '<span class="num">' + ex.sg + '</span>' + hm(D.groups[ex.sg - 1].hm));
+      b.type = 'button'; b.setAttribute('data-ex', ex.id);
+      cv.width = cv.height = THUMB * 2; cv.setAttribute('aria-hidden', 'true');
+      b.appendChild(cv); b.appendChild(f); b.appendChild(nm); b.appendChild(sg);
+      b.onclick = function () {
+        state.tab = 7; selectGroup(ex.sg, { example: ex, keepTab: true, resetView: true });
+        var st = $('stage');   // with the full grid open the 3D view may be below the fold
+        if (st.getBoundingClientRect().top > window.innerHeight * 0.55 && st.scrollIntoView) st.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+      gal.cards[ex.id] = { btn: b, canvas: cv, nm: nm, ex: ex };
+      row.appendChild(b);
+    });
+    gal.node = root;
+  }
+  function renderGallery(box) {
+    if (!gal.node) buildGallery();
+    var lang = I18N.get(), cur = state.example ? state.example.id : null, on = null;
+    gal.heads.forEach(function (x) { x.h.textContent = T(x.sys); });
+    Object.keys(gal.cards).forEach(function (id) {
+      var c = gal.cards[id], g = D.groups[c.ex.sg - 1];
+      c.nm.textContent = c.ex.name[lang].replace(/\s*[(（].*$/, '');    // the remark in brackets is in the tooltip
+      c.btn.title = formulaText(c.ex.formula) + ' — ' + c.ex.name[lang] + ' · ' + SG.symText(g.hm) + ' (' + T('no') + ' ' + g.n + ')';
+      c.btn.className = 'gcard' + (c.done ? ' ready' : '') + (id === cur ? ' on' : '');
+      c.btn.setAttribute('aria-pressed', id === cur ? 'true' : 'false');
+      if (id === cur) on = c.btn;
+    });
+    box.appendChild(gal.node);
+    if (on && !gal.open) {                    // keep the selected card in sight (scrolls the strip, not the page)
+      var l = on.offsetLeft - box.offsetLeft, w = on.offsetWidth;
+      if (l < box.scrollLeft + 8 || l + w > box.scrollLeft + box.clientWidth - 8) box.scrollLeft = Math.max(0, l - (box.clientWidth - w) / 2);
+    }
+    startThumbs();
+  }
+  function startThumbs() {
+    if (gal.queue || !viewer) return;         // already started, or no WebGL at all
+    try { gal.thumbs = new SGViewer.Thumbs(THUMB * 2); } catch (err) { gal.queue = []; return; }
+    gal.queue = EXD.list.slice();
+    var step = function () {
+      var t0 = Date.now();
+      while (gal.queue.length && Date.now() - t0 < 20) {
+        var ex = gal.queue.shift(), c = gal.cards[ex.id];
+        try {
+          var g = getGroup(ex.sg), A = SG.cellMatrix(SG.completeCell(g, ex.cell));
+          gal.thumbs.draw(A, buildExample(ex, g, A), c.canvas);
+          c.done = true; c.btn.classList.add('ready');
+        } catch (err) { if (window.console) console.warn('thumbnail failed:', ex.id, err); }
+      }
+      if (gal.queue.length) setTimeout(step, 0);
+      else { gal.thumbs.dispose(); gal.thumbs = null; }
+    };
+    setTimeout(step, 0);
   }
 
   // ---------------------------------------------------------------- search
@@ -314,8 +398,10 @@
     });
     return { spheres: spheres, sticks: sticks, meta: meta };
   }
-  function buildExample(ex) {
-    var g = state.group, A = state.A, spheres = [], sticks = [], meta = [], atoms = [], base = [];
+  /** atoms and bonds of a real structure; g, A default to the selected group and its cell */
+  function buildExample(ex, g, A) {
+    g = g || state.group; A = A || state.A;
+    var spheres = [], sticks = [], meta = [], atoms = [], base = [];
     ex.atoms.forEach(function (at, si) {
       var pos0 = [at[1], at[2], at[3]], w = SG.identifyWyckoff(g, pos0);
       SG.orbitSites(g, pos0).forEach(function (s) {
@@ -646,6 +732,19 @@
       else if (e.key === 'ArrowRight') $('nextBtn').onclick();
     });
     window.addEventListener('hashchange', function () { if (!state.quiz) fromHash(); });
+    // the one-row gallery scrolls sideways with an ordinary mouse wheel (until it reaches an end)
+    $('chips').addEventListener('wheel', function (e) {
+      if (state.tab !== 7 || gal.open || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      var max = this.scrollWidth - this.clientWidth, d = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      if (max <= 0 || (d < 0 && this.scrollLeft <= 0) || (d > 0 && this.scrollLeft >= max - 1)) return;
+      this.scrollLeft += d; e.preventDefault();
+    }, { passive: false });
+    $('homeLink').onclick = function (e) {
+      e.preventDefault();
+      if (state.quiz) endQuiz();
+      gal.open = false; goHome();
+      window.scrollTo(0, 0);
+    };
   }
   function setTheme(t) {
     document.documentElement.setAttribute('data-theme', t);
@@ -787,8 +886,14 @@
     var wrap = $('wrap');
     if (window.innerWidth <= 1040) { wrap.style.height = ''; }
     else {
-      var top = wrap.getBoundingClientRect().top + (window.pageYOffset || 0);
-      wrap.style.height = Math.max(420, Math.min(900, window.innerHeight - top - 14)) + 'px';
+      // where the canvas starts when the page is not scrolled (the viewer itself is sticky, so measure via the stage)
+      var stage = $('stage'), pad = parseFloat(getComputedStyle(stage).paddingTop) || 0;
+      var inner = wrap.getBoundingClientRect().top - wrap.parentNode.getBoundingClientRect().top;
+      var top = stage.getBoundingClientRect().top + (window.pageYOffset || 0) + pad + inner;
+      var avail = window.innerHeight - top - 14;
+      // pushed below the fold (full gallery grid open): size it for the moment the stage is scrolled to the top
+      if (avail < 420) avail = window.innerHeight - pad - inner - 24;
+      wrap.style.height = Math.max(420, Math.min(900, avail)) + 'px';
     }
     if (viewer) viewer.resize();
   }
@@ -809,7 +914,7 @@
     setupToolbar(); setupSearch();
     setTheme(theme);
     I18N.set(lang);
-    if (!fromHash()) { state.group = null; selectGroup(14); }
+    if (!fromHash()) { state.group = null; goHome(); }
     setLang(lang);
     fitCanvas();
     window.addEventListener('resize', fitCanvas);

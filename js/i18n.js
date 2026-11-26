@@ -22,6 +22,9 @@
     cubic: { en: 'Cubic', ja: '立方晶系' },
     examplesTab: { en: 'Real structures', ja: '実在の構造' },
     nStructures: { en: '{n} examples', ja: '{n} 例' },
+    galMore: { en: 'Show all structures as a grid', ja: 'すべての構造を一覧で表示' },
+    galLess: { en: 'Back to a single row', ja: '1行の表示に戻す' },
+    home: { en: 'Back to the start page', ja: '最初の画面に戻る' },
 
     sym: { en: 'Symmetry', ja: '対称要素' },
     all: { en: 'All', ja: 'すべて' },
