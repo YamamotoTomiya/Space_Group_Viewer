@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 230 Space Groups in 3D</title>
+<meta name="description" content="Interactive 3D viewer for all 230 crystallographic space groups: unit cell, rotation and screw axes, mirror and glide planes, inversion centres, general and Wyckoff positions, animated symmetry operations and real crystal structures. English / 日本語.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The 230 Space Groups in 3D">
+<meta property="og:description" content="Symmetry elements, Wyckoff positions, animated operations and real crystal structures for all 230 space groups.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 10v12L16 29 4 22V10z' fill='%231c7ed6'/%3E%3Cpath d='M16 3v26M4 10l24 12M28 10 4 22' stroke='%23fff' stroke-width='1.4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <h1 data-i18n="title"></h1>
+    <p data-i18n="subtitle"></p>
+  </div>
+  <div class="top-tools">
+    <div class="search">
+      <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="searchPh" aria-label="Search space group">
+      <div id="searchList" class="search-list" hidden></div>
+    </div>
+    <div class="stepper">
+      <button class="btn icon" id="prevBtn" data-i18n-title="prev" aria-label="Previous">◀</button>
+      <button class="btn icon" id="nextBtn" data-i18n-title="next" aria-label="Next">▶</button>
+    </div>
+    <button class="btn" id="quizBtn" data-i18n="quiz"></button>
+    <div class="seg" id="langs" role="group" aria-label="Language"></div>
+    <button class="btn icon" id="themeBtn" data-i18n-title="theme" aria-label="Theme">◐</button>
+  </div>
+</header>
+
+<nav id="picker" class="picker">
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="chips" id="chips"></div>
+</nav>
+
+<main id="stage">
+  <section class="viewer" aria-label="3D view">
+    <div class="toolbar">
+      <div class="tgroup">
+        <span class="tlabel" data-i18n="sym"></span>
+        <button class="tb" data-cat="all"><span data-i18n="all"></span></button>
+        <button class="tb" data-cat="rot"><span class="swatch sw-rot"></span><span data-i18n="catRot"></span></button>
+        <button class="tb" data-cat="screw"><span class="swatch sw-screw"></span><span data-i18n="catScrew"></span></button>
+        <button class="tb" data-cat="rotoinv"><span class="swatch sw-rotoinv"></span><span data-i18n="catRotoinv"></span></button>
+        <button class="tb" data-cat="mirror"><span class="swatch sw-mirror"></span><span data-i18n="catMirror"></span></button>
+        <button class="tb" data-cat="glide"><span class="swatch sw-glide"></span><span data-i18n="catGlide"></span></button>
+        <button class="tb" data-cat="inv"><span class="swatch sw-inv"></span><span data-i18n="catInv"></span></button>
+      </div>
+      <div class="tgroup">
+        <span class="tlabel" data-i18n="view"></span>
+        <button class="tb" id="tLabels" data-i18n="labels"></button>
+        <button class="tb" id="tAtoms" data-i18n="atoms"></button>
+        <button class="tb" id="tAxes" data-i18n="axes"></button>
+        <button class="tb" id="tSpin" data-i18n="spin"></button>
+        <label class="slider"><span data-i18n="opacity"></span>
+          <input type="range" id="opacity" min="0" max="0.6" step="0.01" value="0.2"></label>
+      </div>
+    </div>
+    <div class="canvaswrap" id="wrap">
+      <div class="bigsym"><div class="no" id="bigNo"></div><div class="s" id="bigS"></div><div class="n" id="bigN"></div></div>
+      <div class="viewbtns">
+        <button class="tb" data-look="std" data-i18n="std" data-i18n-title="stdTitle"></button>
+        <button class="tb" data-look="a" data-i18n-title="alongA">∥ <i>a</i></button>
+        <button class="tb" data-look="b" data-i18n-title="alongB">∥ <i>b</i></button>
+        <button class="tb" data-look="c" data-i18n-title="alongC">∥ <i>c</i></button>
+      </div>
+      <button class="badge" id="elBadge" hidden></button>
+      <div class="hint" id="hint"></div>
+      <div id="opmsg" class="opmsg" hidden></div>
+      <div id="tip" class="tip" hidden></div>
+      <div id="nogl" class="nogl" hidden data-i18n="noWebgl"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel" id="pQuiz" hidden></div>
+
+    <div class="panel" id="pInfo"></div>
+
+    <div class="panel" id="pStruct">
+      <div class="phead"><h2 data-i18n="structure"></h2></div>
+      <select id="modeSel" class="wide" aria-label="Structure"></select>
+      <div id="genericBox">
+        <div class="row3" id="sliders"></div>
+        <label class="lab" for="wySel" data-i18n="wyckoff"></label>
+        <select id="wySel" class="wide"></select>
+        <div class="readout" id="siteOut"></div>
+        <label class="check"><input type="checkbox" id="motifChk" checked> <span data-i18n="motif"></span></label>
+        <p class="muted" data-i18n="motifHelp"></p>
+      </div>
+      <div id="exampleBox" hidden></div>
+    </div>
+
+    <div class="panel" id="pElems">
+      <div class="phead"><h2 data-i18n="symElems"></h2><span class="count" id="elCount"></span></div>
+      <div class="elist" id="elist"></div>
+      <p class="muted" data-i18n="elHint"></p>
+    </div>
+
+    <div class="panel" id="pOps">
+      <div class="phead"><h2 data-i18n="genPos"></h2><span class="count" id="opCount"></span></div>
+      <div class="cen" id="cenOut"></div>
+      <div class="oplist" id="oplist"></div>
+      <p class="muted" data-i18n="opHint"></p>
+    </div>
+
+    <div class="panel" id="pDiagram">
+      <div class="phead"><h2 data-i18n="diagram"></h2>
+        <div class="seg small" id="projSeg" role="group"></div></div>
+      <svg id="diagram" xmlns="http://www.w3.org/2000/svg" role="img"></svg>
+      <p class="muted" id="diagramNote"></p>
+    </div>
+  </aside>
+</main>
+
+<footer class="foot">
+  <p data-i18n="footer"></p>
+  <p class="credit" data-i18n="credit"></p>
+</footer>
+
+<script src="vendor/three.min.js"></script>
+<script src="data/spacegroups.js"></script>
+<script src="js/core.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/diagram.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
