@@ -141,7 +141,7 @@
               ja: 'Frank Hoffmann 氏の “The 32 Crystal Classes in 3D” に着想を得て作成。3D描画は three.js を使用。' }
   };
 
-  var LANGS = [['ja', '日本語'], ['en', 'EN']];
+  var LANGS = [['en', 'English'], ['ja', '日本語']];
   var lang = 'en';
   function T(key, vars) {
     var e = STR[key], s = e ? (e[lang] || e.en) : key;

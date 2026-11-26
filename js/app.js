@@ -655,12 +655,29 @@
       drawDiagram();
     }
   }
+  // ?lang=en / ?lang=ja in the URL selects the language (and gives each version its own link)
+  function urlLang() {
+    var m = /[?&]lang=(en|ja)(?=&|$)/i.exec(location.search || '');
+    return m ? m[1].toLowerCase() : null;
+  }
+  function chooseLang(l) {            // explicit choice by the user: remember it
+    store('sg-lang', l);
+    if (urlLang() && urlLang() !== l) {
+      try {
+        history.replaceState(null, '', location.pathname +
+          location.search.replace(/([?&]lang=)(en|ja)(?=&|$)/i, '$1' + l) + location.hash);
+      } catch (err) { /* e.g. file:// in older browsers — the stored choice still applies below */ }
+    }
+    setLang(l);
+  }
   function setLang(l) {
-    I18N.set(l); store('sg-lang', I18N.get());
+    I18N.set(l);
     var box = $('langs'); box.innerHTML = '';
     I18N.LANGS.forEach(function (p) {
       var b = el('button', p[0] === I18N.get() ? 'on' : '', p[1]);
-      b.onclick = function () { setLang(p[0]); };
+      b.setAttribute('lang', p[0]);
+      b.setAttribute('aria-pressed', p[0] === I18N.get() ? 'true' : 'false');
+      b.onclick = function () { chooseLang(p[0]); };
       box.appendChild(b);
     });
     I18N.apply();
@@ -778,7 +795,8 @@
 
   // ================================================================ start
   function init() {
-    var lang = store('sg-lang') || ((navigator.language || 'en').toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en');
+    // language: URL parameter > saved choice > browser language (Japanese browsers get ja, everyone else en)
+    var lang = urlLang() || store('sg-lang') || ((navigator.language || 'en').toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en');
     var theme = store('sg-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme', theme);
     try {

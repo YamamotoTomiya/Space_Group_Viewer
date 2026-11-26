@@ -1,66 +1,78 @@
-# 230の空間群を3Dで見る / The 230 Space Groups in 3D
+# The 230 Space Groups in 3D
 
-230個すべての空間群について、単位胞の中の対称要素・等価位置・実在の結晶構造をブラウザ上で3D表示する静的サイトです（日本語 / English）。
-結晶外形と点群を扱う [The 32 Crystal Classes in 3D](https://crystalsymmetry.github.io/morphology/)（Frank Hoffmann 氏）に着想を得て、その「結晶構造・空間群版」として作成しました。コードとデザインは独自実装です。
+An interactive, static web page that shows the symmetry elements, equivalent positions and example crystal structures of all 230 crystallographic space groups, in the unit cell and in 3D. The interface is available in English and Japanese.
 
-An interactive, static web page that shows the symmetry elements, equivalent positions and example crystal structures of all 230 space groups.
+**Live site:** [English](https://yamamototomiya.github.io/Space_Group_Viewer/?lang=en) · [日本語](https://yamamototomiya.github.io/Space_Group_Viewer/?lang=ja)
 
-## できること
+It was inspired by [The 32 Crystal Classes in 3D](https://crystalsymmetry.github.io/morphology/) by Frank Hoffmann, which covers crystal habits and point groups, and is meant as its counterpart for crystal structures and space groups. The code and design are an independent implementation.
 
-- **230空間群の選択** — 晶系タブと点群ごとの一覧、番号・記号（`62`, `Pnma`, `P21/c`, `D2h`）での検索、← → キーで前後へ
-- **対称要素の3D表示** — 回転軸・らせん軸（破線）・回反軸・鏡映面・映進面（破線の縁と映進ベクトルの矢印）・対称心。種類ごとに表示切替、ラベル、軸方向／面の真横からの視点
-- **一般位置と特殊位置** — 試験原子を x, y, z スライダーで動かすと等価位置がすべて追従し、対称要素の上で重なって数が減る様子が見える。ワイコフ位置（全1731個）の選択、多重度とサイト対称性の表示
-- **対称操作のアニメーション** — 操作（または対称要素の ▶）をクリックすると、構造の複製がらせん運動・鏡映・反転などで連続的に動き、元の構造に重なる
-- **実在の結晶構造 50例** — 岩塩、ダイヤモンド、石英、ルチル、ペロブスカイト、方解石、ガーネットなど
-- **投影図** — a / b / c 方向の2D投影（ITA の図に準じた記号。高さと掌性の表示つき）
-- **クイズ** — 対称要素を隠したパターンから空間群を当てる
-- ライト / ダーク表示、スマートフォン対応
+## Features
 
-## ローカルで見る
+- **All 230 space groups** — pick one from the crystal-system tabs (grouped by point group), search by number or symbol (`62`, `Pnma`, `P21/c`, `D2h`), or step through with the ← → keys.
+- **Symmetry elements in 3D** — rotation axes, screw axes (dashed), rotoinversion axes, mirror planes, glide planes (dashed edge, with an arrow for the glide vector) and inversion centres. Each kind can be switched on and off, labelled, and viewed along the axis or edge-on.
+- **General and special positions** — move a test atom with the x, y, z sliders and all equivalent positions follow; on a symmetry element the copies merge. Any of the 1731 Wyckoff positions can be selected, with its multiplicity and site symmetry.
+- **Animated symmetry operations** — click an operation (or the ▶ of a symmetry element) and a copy of the structure is carried continuously onto the original by the screw motion, reflection, inversion and so on.
+- **50 real crystal structures** — rock salt, diamond, α-quartz, rutile, perovskite, calcite, garnet, urea and others.
+- **Projections** — 2D diagrams along a, b and c with symbols modelled on *International Tables for Crystallography*, Vol. A (ITA), including heights and handedness.
+- **Quiz** — identify the space group of a pattern whose symmetry elements are hidden.
+- Light and dark themes; works on phones.
 
-`index.html` をブラウザで直接開けば動きます（ビルド不要・外部通信なし）。サーバー経由で見る場合:
+## Language
+
+The page opens in Japanese for browsers set to Japanese and in English for everyone else. The switch in the header changes the language and remembers the choice. A link can also fix the language with a URL parameter:
+
+| Link | Language |
+| --- | --- |
+| `index.html?lang=en` | English |
+| `index.html?lang=ja` | Japanese |
+
+The parameter can be combined with a space group or example, for instance `?lang=en#62` or `?lang=en#227/diamond`.
+
+## Run locally
+
+Open `index.html` in a browser. There is no build step and the page makes no network requests. To serve it instead:
 
 ```sh
-python3 -m http.server 8000   # → http://localhost:8000/
+python3 -m http.server 8000   # then open http://localhost:8000/
 ```
 
-## GitHub Pages で公開する
+## Host your own copy on GitHub Pages
 
-1. GitHub で空のリポジトリを作る（例: `space-groups`）
-2. このディレクトリを push する
+1. Fork this repository, or push a copy of it to a repository of your own.
+2. In that repository, open **Settings → Pages → Build and deployment**, choose *Deploy from a branch*, and select branch `main` and folder `/ (root)`.
+3. After a few minutes the site is available at `https://<user>.github.io/<repository>/`.
 
-   ```sh
-   git remote add origin git@github.com:<ユーザー名>/space-groups.git
-   git push -u origin main
-   ```
-3. リポジトリの **Settings → Pages → Build and deployment** で *Deploy from a branch*、ブランチ `main` / フォルダ `/ (root)` を選ぶ
-4. 数分後に `https://<ユーザー名>.github.io/space-groups/` で公開されます
+All paths are relative, so the repository can have any name.
 
-パスはすべて相対指定なので、リポジトリ名は何でも構いません。
+## Layout
 
-## 構成
-
-| パス | 内容 |
+| Path | Contents |
 | --- | --- |
-| `index.html`, `css/style.css` | ページ本体とスタイル |
-| `js/core.js` | 空間群の計算（対称操作の解析、対称要素の導出、軌道、サイト対称性、ワイコフ位置の判定） |
-| `js/viewer.js` | three.js による3D表示とアニメーション |
-| `js/diagram.js` | 2D投影図（SVG） |
-| `js/app.js`, `js/i18n.js` | 画面の制御、日英の文字列 |
-| `js/examples.js` | 実在構造のデータ |
-| `data/spacegroups.js` | 230空間群の対称操作・記号・ワイコフ位置（自動生成） |
-| `tools/build_data.py` | 上記データの生成スクリプト |
+| `index.html`, `css/style.css` | The page and its styles |
+| `js/core.js` | Space-group computations: analysis of the operations, derivation of the symmetry elements, orbits, site symmetry, Wyckoff-position identification |
+| `js/viewer.js` | 3D view and animation (three.js) |
+| `js/diagram.js` | 2D projection (SVG) |
+| `js/app.js`, `js/i18n.js` | Interface logic; English and Japanese strings |
+| `js/examples.js` | Example crystal structures |
+| `data/spacegroups.js` | Symmetry operations, symbols and Wyckoff positions of the 230 space groups (generated) |
+| `tools/build_data.py` | Generator for the file above |
 | `vendor/three.min.js` | three.js r149 |
 
-## データについて
+## About the data
 
-- 設定は ITA の標準設定です: 単斜晶系は b 軸主軸、原点が2通りある群は原点選択 2、菱面体格子は六方軸。
-- 対称操作と記号は [spglib](https://spglib.readthedocs.io/) の Hall 記号データベース、ワイコフ位置は [PyXtal](https://github.com/MaterSim/PyXtal) の表から取得し、生成時に両者を相互検証しています（一般位置が一致すること、各特殊位置の軌道が表の多重度と一致すること）。
-- 対称要素の位置、らせん・映進成分、映進面の名前（a, b, c, n, d, e, g）、サイト対称性は、対称操作からブラウザ内で計算しています。
-- 実在構造の格子定数と原子座標は文献値を丸めたもので、結合距離と配位数が既知の値に合うことを確認しています。厳密な値が必要な場合は原論文やデータベースを参照してください。
-- 立方晶系など対称要素が非常に多い群では、初期状態で一部の種類だけを表示します（ツールバーで切替）。投影図では視線に対して傾いた要素は描きません。
+- **Settings.** Every group is shown in the standard setting of ITA: unique axis b for monoclinic groups, origin choice 2 where two origins exist, and hexagonal axes for rhombohedral groups. Other settings are not available.
+- **Sources.** Symmetry operations and symbols come from the Hall-symbol database of [spglib](https://spglib.readthedocs.io/), and Wyckoff positions from the tables of [PyXtal](https://github.com/MaterSim/PyXtal). The generator cross-checks the two: the general positions must agree, and the orbit of every special position must have the listed multiplicity.
+- **Computed in the browser.** The positions of the symmetry elements, their screw and glide components, the glide-plane names (a, b, c, n, d, e, g) and the site symmetries are derived from the operations at run time.
+- **Example structures.** Lattice parameters and atomic coordinates are rounded literature values, checked so that bond lengths and coordination numbers match the known ones. Use the original papers or a structure database when exact values matter.
+- **Lattice parameters of the general view** are arbitrary values that satisfy the constraints of the crystal system.
 
-データを作り直す場合:
+## Limitations
+
+- Groups with very many symmetry elements (mostly cubic ones) start with only some kinds of element shown. The toolbar, or the badge in the 3D view, shows the rest.
+- The 2D projection omits elements that are inclined to the viewing direction, such as the body-diagonal axes of cubic groups.
+- There are no example structures for the triclinic system.
+
+## Regenerating the data
 
 ```sh
 pip install spglib numpy
@@ -68,8 +80,8 @@ curl -LO https://raw.githubusercontent.com/MaterSim/PyXtal/master/pyxtal/databas
 python tools/build_data.py wyckoff_list.csv
 ```
 
-## クレジット
+## Credits
 
-- 着想: Frank Hoffmann, [The 32 Crystal Classes in 3D](https://crystalsymmetry.github.io/morphology/)
-- [three.js](https://threejs.org/)（MIT License、`vendor/three.LICENSE.txt`）
-- [spglib](https://spglib.readthedocs.io/)（BSD-3-Clause）、[PyXtal](https://github.com/MaterSim/PyXtal)（MIT License）
+- Inspiration: Frank Hoffmann, [The 32 Crystal Classes in 3D](https://crystalsymmetry.github.io/morphology/)
+- [three.js](https://threejs.org/) (MIT License, see `vendor/three.LICENSE.txt`)
+- [spglib](https://spglib.readthedocs.io/) (BSD-3-Clause) and [PyXtal](https://github.com/MaterSim/PyXtal) (MIT License)
