@@ -82,6 +82,14 @@
     symHint: { en: 'Click a direction to show only its symmetry elements in 3D, seen along it or with its planes edge-on.',
                ja: '方向をクリックすると、その方向の対称要素だけを 3D に表示し、軸に沿って（面があれば真横から）見ます。' },
     symOnly: { en: 'Only {s} · {d}', ja: '{s} · {d} の要素だけを表示中' },
+    soloOnly: { en: 'Only this {s}', ja: 'この {s} だけを表示中' },
+    soloNone: { en: 'Symmetry elements hidden', ja: '対称要素を非表示中' },
+
+    learn: { en: 'Space-group basics', ja: '空間群の基本' },
+    learnHide: { en: 'Hide ▴', ja: '閉じる ▴' },
+    learnShow: { en: 'Show ▾', ja: '開く ▾' },
+    learnSub: { en: 'A short lesson in 8 steps, shown with real crystals in the 3D view.',
+                ja: '8 ステップの入門です。実在の結晶を 3D で動かしながら学べます。' },
 
     structure: { en: 'Structure', ja: '構造' },
     generic: { en: 'General position (test atom)', ja: '一般位置（試験原子）' },
