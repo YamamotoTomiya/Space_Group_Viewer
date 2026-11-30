@@ -9,6 +9,9 @@
     prev: { en: 'Previous space group (←)', ja: '前の空間群（←）' },
     next: { en: 'Next space group (→)', ja: '次の空間群（→）' },
     quiz: { en: 'Quiz', ja: 'クイズ' },
+    notation: { en: 'Notation', ja: '記号の規則' },
+    notationTitle: { en: 'How space-group symbols are written', ja: '空間群の記号の決まり' },
+    close: { en: 'Close', ja: '閉じる' },
     endQuiz: { en: 'End quiz', ja: 'クイズ終了' },
     theme: { en: 'Light / dark', ja: 'ライト / ダーク' },
     noMatch: { en: 'No space group found', ja: '該当する空間群がありません' },
@@ -73,6 +76,12 @@
     setB: { en: 'unique axis b', ja: 'b 軸が主軸' },
     setO2: { en: 'origin choice 2', ja: '原点選択 2' },
     setH: { en: 'hexagonal axes', ja: '六方軸' },
+
+    symRead: { en: 'Reading the symbol', ja: '記号の読み方' },
+    symRules: { en: 'All the rules →', ja: '規則の一覧 →' },
+    symHint: { en: 'Click a direction to show only its symmetry elements in 3D, seen along it or with its planes edge-on.',
+               ja: '方向をクリックすると、その方向の対称要素だけを 3D に表示し、軸に沿って（面があれば真横から）見ます。' },
+    symOnly: { en: 'Only {s} · {d}', ja: '{s} · {d} の要素だけを表示中' },
 
     structure: { en: 'Structure', ja: '構造' },
     generic: { en: 'General position (test atom)', ja: '一般位置（試験原子）' },
