@@ -21,7 +21,8 @@
     labels: true, labelsAuto: true, atoms: true, axes: true, spin: false,
     example: null, xyz: [0.14, 0.22, 0.09], wy: 0, motif: true,
     marked: -1, proj: 'c', projAuto: true, quiz: null, open: {}, selEl: -1,
-    sym: null, symFocus: 0          // parts of the symbol (notation.js); the one whose direction is shown alone (0: none)
+    sym: null, symFocus: 0,         // parts of the symbol (notation.js); the one whose direction is shown alone (0: none)
+    solo: null                      // ids of the elements shown alone by the lesson (learn.js); [] hides all, null: off
   };
   var viewer = null, cache = {}, atomInfo = { meta: [], payload: { spheres: [], sticks: [] } };
 
@@ -45,10 +46,11 @@
   function selectGroup(n, opts) {
     opts = opts || {};
     n = Math.max(1, Math.min(230, n | 0));
-    var g = getGroup(n), changed = n !== state.n || !state.group;
+    var g = getGroup(n), changed = n !== state.n || !state.group, exChanged = (opts.example || null) !== state.example;
     state.n = n; state.group = g;
     state.example = opts.example || null;
     if (changed) { state.wy = 0; state.marked = -1; state.selEl = -1; state.open = {}; state.symFocus = 0; }
+    if (changed || exChanged) state.solo = null;
     if (changed || opts.example !== undefined) state.marked = -1;
     if (!opts.keepTab) state.tab = state.example && state.tab === 7 ? 7 : g.sysIndex;
     if (state.projAuto) state.proj = g.system === 'monoclinic' ? 'b' : 'c';
@@ -119,6 +121,7 @@
       box.appendChild(b);
     });
     box.appendChild(e);
+    syncLearn();                              // the lesson belongs to the start page (the gallery tab)
     var on = box.querySelector('.tab.on');    // on narrow screens the row scrolls: keep the active tab in sight
     if (on) {
       var l = on.offsetLeft - box.offsetLeft, r = l + on.offsetWidth;
@@ -329,32 +332,32 @@
     }
   }
   function setSymFocus(k) {
-    state.symFocus = k;
+    state.symFocus = k; state.solo = null;
     markSym(); applySymFocus(k > 0); syncToolbar();
   }
   /** show only the elements of the focused direction (all kinds of them), or go back to the toolbar's choice */
   function applySymFocus(turn) {
     if (!viewer) return;
-    var p = focusedPart();
-    if (!p) { viewer.setHidden(null); viewer.setCats(shownCats()); return; }
+    var p = focusedPart(), ids = p ? p.ids : state.solo;
+    if (!ids) { viewer.setHidden(null); viewer.setCats(shownCats()); return; }
     var keep = {};
-    p.ids.forEach(function (id) { keep[id] = true; });
+    ids.forEach(function (id) { keep[id] = true; });
     viewer.setHidden(function (e) { return !keep[e.id]; });
     viewer.setCats(ALL_CATS);
-    if (turn && p.set) {
+    if (turn && p && p.set) {
       // along an axis; edge-on when there are planes, so that their axes lie in the picture
       var d = SG.mvec(state.A, p.set.dirs[0]);
       if (p.plane) viewer.lookEdgeOn(d); else viewer.lookAlong(d);
     }
   }
   function clearSymFocus() {
-    if (!state.symFocus) return;
-    state.symFocus = 0; markSym();
+    if (!state.symFocus && !state.solo) return;
+    state.symFocus = 0; state.solo = null; markSym();
     if (viewer) viewer.setHidden(null);
   }
 
   // ================================================================ notation guide
-  function openGuide() {
+  function openGuide(sec) {
     var dlg = $('guide'), body = $('guideBody');
     body.innerHTML = SGN.guideHTML(getGroup);
     var bs = body.querySelectorAll('[data-go]');
@@ -371,6 +374,8 @@
       return function () { var s = document.getElementById(b.getAttribute('data-sec')); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     })(ts[i]);
     if (!dlg.open) { dlg.showModal(); body.scrollTop = 0; body.focus(); }   // keys scroll the text at once
+    var s = typeof sec === 'string' && sec ? document.getElementById(sec) : null;
+    if (s) s.scrollIntoView({ block: 'start' });
   }
   function setupGuide() {
     var dlg = $('guide');
@@ -378,6 +383,66 @@
     $('guideBtn2').onclick = openGuide;
     $('guideClose').onclick = function () { dlg.close(); };
     dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // click on the backdrop
+  }
+
+  // ================================================================ the lesson on the start page (learn.js)
+  var learnOpen = true, learnDrawn = null;     // learnDrawn: the language the lesson was last drawn in
+  var learnApi = {
+    show: learnShow,
+    go: function (n) { if (state.quiz) endQuiz(); state.tab = 7; selectGroup(n, { keepTab: true, resetView: true }); showStage(); },
+    guide: openGuide
+  };
+  function syncLearn() {
+    var on = state.tab === 7;
+    $('pLearn').hidden = !on;
+    $('learnBox').hidden = !learnOpen;
+    $('learnToggle').textContent = T(learnOpen ? 'learnHide' : 'learnShow');
+    $('learnToggle').setAttribute('aria-expanded', learnOpen ? 'true' : 'false');
+    if (on && learnOpen && learnDrawn !== I18N.get()) { SGL.render($('learnBox'), learnApi); learnDrawn = I18N.get(); }
+  }
+  function setupLearn() {
+    learnOpen = store('sg-learn') !== 'closed';
+    $('learnToggle').onclick = function () { learnOpen = !learnOpen; store('sg-learn', learnOpen ? 'open' : 'closed'); syncLearn(); };
+  }
+  /** a button of the lesson: a structure (or group) in the 3D view, one direction or element of it, an animated operation */
+  function learnShow(a) {
+    if (state.quiz) endQuiz();
+    var ex = a.ex ? exampleById(a.ex) : null;
+    state.tab = 7;
+    selectGroup(ex ? ex.sg : a.n, { example: ex, keepTab: true, resetView: true });
+    if (a.k) setSymFocus(a.k);
+    var e = a.play ? pickElement(a.play, a.dir) : null;
+    if (a.only) { state.symFocus = 0; state.solo = e ? [e.id] : []; markSym(); applySymFocus(false); syncToolbar(); }
+    if (a.look && viewer) viewer.setView(a.look);
+    if (e) {
+      var op = state.group.ops[e.gen.oi], w = SG.vadd(op.w, e.gen.t);
+      // a screw axis n_m advances by +m/n of the period (rather than by the shortest shift, e.g. -1/3 for 3_2)
+      if (e.cat === 'screw') { var k = 1 / e.period; w = SG.vadd(w, SG.vscale(e.u, SG.mod1(e.shift * k) / k - e.shift)); }
+      if (a.cen) w = SG.vadd(w, state.group.cen[a.cen]);        // the same plane with the other glide of a double glide plane
+      state.selEl = e.id; markRow(); if (viewer) viewer.highlight(e.id);
+      playOp(op.W, w);
+    } else if (a.shift) playOp(SG.I3(), a.shift.slice());
+    showStage();
+  }
+  /** the element with symbol sym (along, or perpendicular to, the lattice direction dir) nearest to the middle of the cell */
+  function pickElement(sym, dir) {
+    var mid = SG.mvec(state.A, [0.5, 0.5, 0.5]), best = null, bd = Infinity;
+    state.els.forEach(function (e) {
+      if (e.sym !== sym) return;
+      var d = e.shape === 'line' ? e.u : e.shape === 'plane' ? e.normal : null;
+      if (dir && d && SG.vlen(SG.vcross(d, dir)) > 1e-6) return;
+      var f = e.shape === 'line' ? SG.vscale(SG.vadd(e.a, e.b), 0.5) : e.shape === 'plane' ? centroid(e.poly) : e.pos;
+      var dist = SG.vlen(SG.vsub(SG.mvec(state.A, f), mid));
+      if (dist < bd - 1e-9) { bd = dist; best = e; }
+    });
+    return best;
+  }
+  function centroid(pts) { var s = [0, 0, 0]; pts.forEach(function (p) { s = SG.vadd(s, p); }); return SG.vscale(s, 1 / pts.length); }
+  /** on narrow screens the panels are below the 3D view: bring it into sight */
+  function showStage() {
+    if (window.innerWidth > 1040) return;
+    var r = $('wrap').getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) $('wrap').scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   var O2 = { 48: 1, 50: 1, 59: 1, 68: 1, 70: 1, 85: 1, 86: 1, 88: 1, 125: 1, 126: 1, 129: 1, 130: 1, 133: 1, 134: 1, 137: 1, 138: 1,
@@ -760,10 +825,13 @@
     state.els.forEach(function (e) { if (sc[e.cat]) shown++; });
     badge.hidden = !state.els.length || shown === state.els.length || !!(state.quiz && !state.quiz.hint);
     badge.innerHTML = T('shownOf', { a: shown, b: state.els.length }) + ' · <u>' + T('showAll') + '</u>';
-    var fp = focusedPart();
+    var fp = focusedPart(), se = state.solo && state.solo.length ? state.els[state.solo[0]] : null;
     if (fp) {
       badge.hidden = false;
       badge.innerHTML = T('symOnly', { s: hm(fp.tok), d: fp.set ? SG.hmHTML(fp.set.br) : hm('-1') }) + ' · <u>' + T('showAll') + '</u>';
+    } else if (state.solo) {
+      badge.hidden = false;
+      badge.innerHTML = (se ? T('soloOnly', { s: '<span class="hm">' + SG.symHTML(se.sym) + '</span>' }) : T('soloNone')) + ' · <u>' + T('showAll') + '</u>';
     }
     for (var i = 0; i < bs.length; i++) {
       var c = bs[i].getAttribute('data-cat');
@@ -798,7 +866,7 @@
     $('tSpin').onclick = function () { state.spin = !state.spin; if (viewer) viewer.setSpin(state.spin); syncToolbar(); };
     $('opacity').oninput = function () { state.opacityUser = +this.value; if (viewer) viewer.setPlaneOpacity(+this.value); };
     $('elBadge').onclick = function () {
-      if (state.symFocus) { setSymFocus(0); return; }
+      if (state.symFocus || state.solo) { setSymFocus(0); return; }
       var cc = cats(); CATS.forEach(function (k) { cc[k] = true; });
       if (viewer) viewer.setCats(cc);
       syncToolbar(); drawDiagram();
@@ -1007,7 +1075,7 @@
       viewer = null; $('nogl').hidden = false;
       if (window.console) console.warn('3D view unavailable:', err);
     }
-    setupToolbar(); setupSearch(); setupGuide();
+    setupToolbar(); setupSearch(); setupGuide(); setupLearn();
     setTheme(theme);
     I18N.set(lang);
     if (!fromHash()) { state.group = null; goHome(); }

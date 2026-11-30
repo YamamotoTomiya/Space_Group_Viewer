@@ -8,6 +8,7 @@ It was inspired by [The 32 Crystal Classes in 3D](https://crystalsymmetry.github
 
 ## Features
 
+- **Space-group basics** — the start page carries a short lesson in eight steps: what a space group is, how a symbol is built, the lattice letters, the crystal systems and their symmetry directions, the symbols of axes and planes, short symbols and point groups, and a practice round that asks for the crystal system and lattice of random symbols. Each step is shown in the 3D view with real structures — a rotation or glide of rock salt, quartz or diamond is played as an animation, and the parts of a symbol show their own elements.
 - **A gallery of 50 real crystal structures** — the start page opens on rock salt in the 3D view, above a row of cards with a small 3D picture of every structure: diamond, α-quartz, rutile, perovskite, calcite, garnet, urea and others. Clicking the *Real structures* tab a second time opens all 50 as a grid, and the page title leads back to the start.
 - **All 230 space groups** — pick one from the crystal-system tabs (grouped by point group), search by number or symbol (`62`, `Pnma`, `P21/c`, `D2h`), or step through with the ← → keys.
 - **Symmetry elements in 3D** — rotation axes, screw axes (dashed), rotoinversion axes, mirror planes, glide planes (dashed edge, with an arrow for the glide vector) and inversion centres. Each kind can be switched on and off, labelled, and viewed along the axis or edge-on.
@@ -56,6 +57,7 @@ All paths are relative, so the repository can have any name.
 | `js/diagram.js` | 2D projection (SVG) |
 | `js/app.js`, `js/i18n.js` | Interface logic; English and Japanese strings |
 | `js/notation.js` | Reading Hermann–Mauguin symbols: the parts of a symbol and their directions, lattice drawings, and the notation guide (English and Japanese) |
+| `js/learn.js` | The lesson on the start page (English and Japanese) |
 | `js/examples.js` | Example crystal structures |
 | `data/spacegroups.js` | Symmetry operations, symbols and Wyckoff positions of the 230 space groups (generated) |
 | `tools/build_data.py` | Generator for the file above |
