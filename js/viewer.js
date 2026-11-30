@@ -196,7 +196,7 @@
 
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.content = new THREE.Group(); this.root.add(this.content);
-    var names = ['gCell', 'gAtoms', 'gPoints', 'gAxes', 'gPlanes', 'gLabels', 'gHi', 'gGhost', 'gTrail'];
+    var names = ['gCell', 'gAtoms', 'gPoints', 'gAxes', 'gPlanes', 'gRep', 'gLabels', 'gHi', 'gGhost', 'gTrail'];
     names.forEach(function (n) { self[n] = new THREE.Group(); self.content.add(self[n]); });
 
     this.R = 5;                 // radius of the scene
@@ -253,22 +253,50 @@
   };
 
   // ---------------------------------------------------------------- cell
-  P.setCell = function (A) {
-    this._cellArgs = [A];
-    this.A = A;
+  /** the cells of a supercell n1×n2×n3: a block of whole cells around the unit cell (3 → from −1 to 2) */
+  function region(sc) {
+    var lo = sc.map(function (n) { return n === 3 ? -1 : 0; });
+    return { lo: lo, hi: lo.map(function (l, i) { return l + sc[i]; }) };
+  }
+  P.setCell = function (A, sc) {
+    sc = sc || [1, 1, 1];
+    this._cellArgs = [A, sc];
+    this.A = A; this.sc = sc;
     var a = [A[0][0], A[1][0], A[2][0]], b = [A[0][1], A[1][1], A[2][1]], c = [A[0][2], A[1][2], A[2][2]];
     this.basis = [a, b, c];
-    var ctr = SG.vscale(SG.vadd(SG.vadd(a, b), c), 0.5);
+    var rg = region(sc), lo = rg.lo, hi = rg.hi;
+    var ctr = SG.mvec(A, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]);
     this.center = ctr;
     this.content.position.set(-ctr[0], -ctr[1], -ctr[2]);
-    var R = 0;
+    var R = 0, R1 = 0, c1 = SG.mvec(A, [0.5, 0.5, 0.5]);
     for (var i = 0; i < 8; i++) {
-      var p = SG.mvec(A, [i & 1, (i >> 1) & 1, (i >> 2) & 1]);
-      R = Math.max(R, SG.vlen(SG.vsub(p, ctr)));
+      var f = [i & 1, (i >> 1) & 1, (i >> 2) & 1];
+      R1 = Math.max(R1, SG.vlen(SG.vsub(SG.mvec(A, f), c1)));
+      R = Math.max(R, SG.vlen(SG.vsub(SG.mvec(A, [f[0] ? hi[0] : lo[0], f[1] ? hi[1] : lo[1], f[2] ? hi[2] : lo[2]]), ctr)));
     }
     this.R = R * 1.12;
-    this.unit = this.R / 5;                       // drawing unit ≈ 1 Å for a 6 Å cell
+    this.unit = R1 * 1.12 / 5;                    // drawing unit ≈ 1 Å for a 6 Å cell (from the unit cell alone)
+    // translations to the other cells of the supercell (the symmetry elements are repeated there)
+    this.repOffsets = [];
+    for (var x = lo[0]; x < hi[0]; x++) for (var y = lo[1]; y < hi[1]; y++) for (var z = lo[2]; z < hi[2]; z++) {
+      if (x || y || z) this.repOffsets.push(SG.mvec(A, [x, y, z]));
+    }
     clearGroup(this.gCell);
+    if (this.repOffsets.length) {               // the grid of the supercell, faint
+      var gp = [];
+      for (var ax = 0; ax < 3; ax++) {
+        var o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
+        for (var u1 = lo[o1]; u1 <= hi[o1]; u1++) for (var u2 = lo[o2]; u2 <= hi[o2]; u2++) {
+          var s0 = [0, 0, 0], s1 = [0, 0, 0];
+          s0[ax] = lo[ax]; s1[ax] = hi[ax]; s0[o1] = s1[o1] = u1; s0[o2] = s1[o2] = u2;
+          var q0 = SG.mvec(A, s0), q1 = SG.mvec(A, s1);
+          gp.push(q0[0], q0[1], q0[2], q1[0], q1[1], q1[2]);
+        }
+      }
+      var gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+      this.gCell.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: this.theme.cell, transparent: true, opacity: 0.38 })));
+    }
     var pts = [], E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]];
     E.forEach(function (e) {
       e.forEach(function (k) { var q = SG.mvec(A, [k & 1, (k >> 1) & 1, (k >> 2) & 1]); pts.push(q[0], q[1], q[2]); });
@@ -297,6 +325,7 @@
     axes.visible = this.showAxes;
     this.gCell.add(axes); this.axesObj = axes;
     this._updateCamera();
+    if (this.elObjs.length) this._replicate();
   };
   P.setAxesVisible = function (v) { this.showAxes = v; if (this.axesObj) this.axesObj.visible = v; this.needs = true; };
 
@@ -410,8 +439,28 @@
       if (rec.label) rec.label.visible = vis && self.showLabels;
       rec.visible = vis;
     });
+    this._replicate();
     this.needs = true;
   };
+  /** copies of the visible symmetry elements in the other cells of the supercell (sharing geometry and materials) */
+  var REP_CAP = 6000;
+  P._replicate = function () {
+    var g = this.gRep, offs = this.repOffsets || [], objs = [];
+    while (g.children.length) g.remove(g.children[0]);
+    this.repCapped = false;
+    if (!offs.length) return;
+    this.elObjs.forEach(function (rec) { if (rec.visible) objs.push.apply(objs, rec.objs); });
+    if (objs.length * offs.length > REP_CAP) { this.repCapped = true; return; }
+    offs.forEach(function (t) { objs.forEach(function (o) { g.add(shifted(o, t)); }); });
+    this.needs = true;
+  };
+  function shifted(o, t) {
+    var c = o.clone();
+    if (o.matrixAutoUpdate) c.position.set(o.position.x + t[0], o.position.y + t[1], o.position.z + t[2]);
+    else { c.matrix.copy(o.matrix); c.matrix.elements[12] += t[0]; c.matrix.elements[13] += t[1]; c.matrix.elements[14] += t[2]; }
+    c.visible = true;
+    return c;
+  }
   P.setCats = function (cats) { this.cats = cats; this._applyVisibility(); this.highlight(this.hiId); };
   P.setLabels = function (v) { this.showLabels = v; this._applyVisibility(); };
   P.setHidden = function (fn) { this.elObjs.forEach(function (rec) { rec.hidden = fn ? !!fn(rec.el) : false; }); this._applyVisibility(); };
@@ -444,6 +493,9 @@
         var s = new THREE.Mesh(this.geoSphereLo, new THREE.MeshBasicMaterial({ color: 0xffb100, transparent: true, opacity: 0.55, depthWrite: false }));
         s.position.copy(V3(rec.center)); s.scale.setScalar(rec.r * 2.6); this.gHi.add(s);
       }
+      // the same element in the other cells of the supercell
+      var gHi = this.gHi, base = gHi.children.slice();
+      (this.repOffsets || []).forEach(function (t) { base.forEach(function (o) { gHi.add(shifted(o, t)); }); });
     }
     this.needs = true;
   };

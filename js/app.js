@@ -23,7 +23,8 @@
     marked: -1, proj: 'c', projAuto: true, quiz: null, open: {}, selEl: -1,
     sym: null, symFocus: 0,         // parts of the symbol (notation.js); the one whose direction is shown alone (0: none)
     solo: null,                     // ids of the elements shown alone by the lesson (learn.js); [] hides all, null: off
-    subView: null                   // a subgroup whose elements the 3D view shows in place of the group's: {kind, i, e, h, els}
+    subView: null,                  // a subgroup whose elements the 3D view shows in place of the group's: {kind, i, e, h, els}
+    sc: [1, 1, 1]                   // supercell shown in the 3D view (cells along a, b, c)
   };
   var viewer = null, cache = {}, atomInfo = { meta: [], payload: { spheres: [], sticks: [] } };
 
@@ -64,7 +65,7 @@
 
     if (viewer) {
       viewer.stop();
-      viewer.setCell(state.A);
+      viewer.setCell(state.A, state.sc);
       viewer.setElements(state.els);
       viewer.setCats(shownCats());
       viewer.setLabels(state.labels);
@@ -529,6 +530,7 @@
     if (state.quiz) endQuiz();
     var ex = a.ex ? exampleById(a.ex) : null;
     state.tab = 7;
+    if (a.sc) { state.sc = a.sc.slice(); $('scSel').value = a.sc.join('x'); store('sg-sc', a.sc.join('x')); }
     selectGroup(ex ? ex.sg : a.n, { example: ex, keepTab: true, resetView: true });
     exitSubView();
     if (a.cats) { var cc = cats(); CATS.forEach(function (k) { cc[k] = a.cats.indexOf(k) >= 0; }); if (viewer) viewer.setCats(cc); syncToolbar(); drawDiagram(); }
@@ -550,7 +552,7 @@
       if (e.cat === 'screw') { var k = 1 / e.period; w = SG.vadd(w, SG.vscale(e.u, SG.mod1(e.shift * k) / k - e.shift)); }
       if (a.cen) w = SG.vadd(w, state.group.cen[a.cen]);        // the same plane with the other glide of a double glide plane
       state.selEl = e.id; markRow(); if (viewer) viewer.highlight(e.id);
-      playOp(op.W, w);
+      playOp(op.W, toMiddle(op.W, w, elPoint(e)));
     } else if (a.shift) playOp(SG.I3(), a.shift.slice());
     else if (a.inv) playOp([[-1, 0, 0], [0, -1, 0], [0, 0, -1]], SG.vscale(a.inv, 2));
     showStage();
@@ -695,7 +697,44 @@
     return [[0.52, 0, 0], [0, 0.37, 0], [0, 0, 0.25]].map(function (v) { return rot(rot(rot(v, 1, 21), 0, 33), 2, 27); });
   })();
 
-  function buildGeneric() {
+  // ---------------------------------------------------------------- supercell
+  /** the block of cells shown: n cells along each axis, 3 of them centred on the unit cell (−1 … 2) */
+  function scRegion(sc) {
+    var lo = sc.map(function (n) { return n === 3 ? -1 : 0; });
+    return { lo: lo, hi: lo.map(function (l, i) { return l + sc[i]; }) };
+  }
+  function isUnitCell(sc) { return sc[0] === 1 && sc[1] === 1 && sc[2] === 1; }
+  /** copies of a point p of the unit cell (0 ≤ p < 1) in every cell of the block, and on its far faces */
+  function regionImages(p, sc) {
+    var rg = scRegion(sc), out = [[]];
+    for (var i = 0; i < 3; i++) {
+      var opts = [], nxt = [];
+      for (var t = rg.lo[i]; t < rg.hi[i]; t++) opts.push(p[i] + t);
+      if (Math.abs(p[i]) < 1e-4) opts.push(rg.hi[i]);
+      out.forEach(function (o) { opts.forEach(function (v) { nxt.push(o.concat([v])); }); });
+      out = nxt;
+    }
+    return out;
+  }
+  function setSupercell(sc) {
+    state.sc = sc.slice();
+    store('sg-sc', sc.join('x'));
+    $('scSel').value = sc.join('x');
+    if (!viewer || !state.group) return;
+    viewer.setCell(state.A, state.sc);
+    rebuildAtoms(); syncToolbar();
+  }
+  /** a point on the symmetry element e (fractional coordinates) */
+  function elPoint(e) { return e.shape === 'line' ? SG.vscale(SG.vadd(e.a, e.b), 0.5) : e.shape === 'plane' ? centroid(e.poly) : e.pos; }
+  /** in a supercell: the copy of the operation (W, w) whose element (through f) lies nearest the middle of the block */
+  function toMiddle(W, w, f) {
+    if (isUnitCell(state.sc)) return w;
+    var rg = scRegion(state.sc), t = [0, 1, 2].map(function (i) { return Math.round((rg.lo[i] + rg.hi[i]) / 2 - f[i]); });
+    return SG.vadd(w, SG.vsub(t, SG.mvec(W, t)));        // conjugate by the translation t: the element moves by t
+  }
+
+  function buildGeneric(sc) {
+    sc = sc || [1, 1, 1];
     var g = state.group, A = state.A, Ai = SG.minv(A), u = viewer ? viewer.unit : 1;
     var x = currentPos(), spheres = [], sticks = [], meta = [];
     var Rrep = g.reps.map(function (r) { return SG.mmul(SG.mmul(A, r.W), Ai); });
@@ -704,7 +743,7 @@
       var hasP = false, hasM = false;
       site.ops.forEach(function (oi) { if (g.ops[oi].geom.det > 0) hasP = true; else hasM = true; });
       var col = hasP && hasM ? COL.both : hasP ? COL.plus : COL.minus;
-      SG.boundaryImages(site.pos).forEach(function (p) {
+      regionImages(site.pos, sc).forEach(function (p) {
         var c = SG.mvec(A, p), id = meta.length;
         meta.push({ pos: p, cart: c, r: u * 0.17, ops: site.ops, det: hasP && hasM ? 0 : hasP ? 1 : -1 });
         spheres.push({ p: c, r: u * 0.17, color: col, id: id });
@@ -722,25 +761,35 @@
     return { spheres: spheres, sticks: sticks, meta: meta };
   }
   /** atoms and bonds of a real structure; g, A default to the selected group and its cell */
-  function buildExample(ex, g, A) {
-    g = g || state.group; A = A || state.A;
+  function buildExample(ex, g, A, sc) {
+    g = g || state.group; A = A || state.A; sc = sc || [1, 1, 1];
     var spheres = [], sticks = [], meta = [], atoms = [], base = [];
     ex.atoms.forEach(function (at, si) {
       var pos0 = [at[1], at[2], at[3]], w = SG.identifyWyckoff(g, pos0);
       SG.orbitSites(g, pos0).forEach(function (s) {
         base.push({ el: at[0], pos: s.pos, si: si, wy: w });
-        SG.boundaryImages(s.pos).forEach(function (p) { atoms.push({ el: at[0], pos: p, si: si, wy: w, inCell: true }); });
+        regionImages(s.pos, sc).forEach(function (p) { atoms.push({ el: at[0], pos: p, si: si, wy: w, inCell: true }); });
       });
     });
-    var maxB = {}, centre = {};
-    (ex.bonds || []).forEach(function (b) { maxB[b[0] + '|' + b[1]] = b[2]; maxB[b[1] + '|' + b[0]] = b[2]; centre[b[0]] = true; });
+    var maxB = {}, centre = {}, maxAll = 0;
+    (ex.bonds || []).forEach(function (b) {
+      maxB[b[0] + '|' + b[1]] = b[2]; maxB[b[1] + '|' + b[0]] = b[2]; centre[b[0]] = true; maxAll = Math.max(maxAll, b[2]);
+    });
     function dist(p, q) { return SG.vlen(SG.mvec(A, SG.vsub(p, q))); }
+    // atoms farther than the longest bond from every face of the block already have all their neighbours
+    var rg = scRegion(sc), Ai = SG.minv(A);
+    var marg = [0, 1, 2].map(function (i) { return maxAll * Math.sqrt(Ai[i][0] * Ai[i][0] + Ai[i][1] * Ai[i][1] + Ai[i][2] * Ai[i][2]); });
+    function nearFace(p) {
+      for (var i = 0; i < 3; i++) if (p[i] - rg.lo[i] < marg[i] + 1e-6 || rg.hi[i] - p[i] < marg[i] + 1e-6) return true;
+      return false;
+    }
     if (ex.expand || ex.molecule) {
       // expand: ligands just outside the cell complete the coordination of the atoms inside;
       // molecule: keep following bonds until every molecule touching the cell is complete
-      var seen = {}, frontier = atoms.slice(), rounds = ex.molecule ? 8 : 1, total = 0;
+      var seen = {}, frontier = atoms.filter(function (a) { return nearFace(a.pos); }), rounds = ex.molecule ? 8 : 1, total = 0;
+      var cap = 600 * sc[0] * sc[1] * sc[2];
       atoms.forEach(function (a) { seen[a.pos.map(function (c) { return c.toFixed(3); }).join(',')] = true; });
-      for (var round = 0; round < rounds && frontier.length && total < 600; round++) {
+      for (var round = 0; round < rounds && frontier.length && total < cap; round++) {
         var added = [];
         frontier.forEach(function (a) {
           if (!ex.molecule && !centre[a.el]) return;
@@ -762,24 +811,36 @@
         frontier = added;
       }
     }
+    // bonds: atoms sorted into boxes of the longest bond length, so that only neighbouring boxes are compared
+    var box = Math.max(maxAll, 0.5), grid = {};
+    function bkey(c, dx, dy, dz) { return (Math.floor(c[0] / box) + dx) + ',' + (Math.floor(c[1] / box) + dy) + ',' + (Math.floor(c[2] / box) + dz); }
     atoms.forEach(function (a, i) {
       var E = EXD.elements[a.el]; a.cart = SG.mvec(A, a.pos); a.r = E[1] * 0.72; a.color = E[0];
       meta.push({ pos: a.pos, cart: a.cart, r: a.r, el: a.el, wy: a.wy, inCell: a.inCell });
       spheres.push({ p: a.cart, r: a.r, color: a.color, id: i });
+      var k = bkey(a.cart, 0, 0, 0); (grid[k] || (grid[k] = [])).push(i);
     });
-    for (var i = 0; i < atoms.length; i++) for (var j = i + 1; j < atoms.length; j++) {
-      var a = atoms[i], b = atoms[j], mx = maxB[a.el + '|' + b.el];
-      if (!mx || !(a.inCell || b.inCell || ex.molecule)) continue;
-      var d = SG.vlen(SG.vsub(a.cart, b.cart));
-      if (d > mx || d < 0.01) continue;
-      var mid = SG.vscale(SG.vadd(a.cart, b.cart), 0.5);
-      sticks.push({ a: a.cart, b: mid, r: 0.085, color: a.color }, { a: mid, b: b.cart, r: 0.085, color: b.color });
-    }
+    if (maxAll > 0) atoms.forEach(function (a, i) {
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) for (var dz = -1; dz <= 1; dz++) {
+        (grid[bkey(a.cart, dx, dy, dz)] || []).forEach(function (j) {
+          if (j <= i) return;
+          var b = atoms[j], mx = maxB[a.el + '|' + b.el];
+          if (!mx || !(a.inCell || b.inCell || ex.molecule)) return;
+          var d = SG.vlen(SG.vsub(a.cart, b.cart));
+          if (d > mx || d < 0.01) return;
+          var mid = SG.vscale(SG.vadd(a.cart, b.cart), 0.5);
+          sticks.push({ a: a.cart, b: mid, r: 0.085, color: a.color }, { a: mid, b: b.cart, r: 0.085, color: b.color });
+        });
+      }
+    });
     return { spheres: spheres, sticks: sticks, meta: meta };
   }
   function rebuildAtoms() {
-    var res = state.example ? buildExample(state.example) : buildGeneric();
-    atomInfo = { meta: res.meta, payload: { spheres: res.spheres, sticks: res.sticks } };
+    var one = isUnitCell(state.sc);
+    var res = state.example ? buildExample(state.example, null, null, state.sc) : buildGeneric(state.sc);
+    // the 2D projection always shows the unit cell
+    var diag = one ? res.meta : (state.example ? buildExample(state.example) : buildGeneric()).meta;
+    atomInfo = { meta: res.meta, payload: { spheres: res.spheres, sticks: res.sticks }, diag: diag, ref: null };
     if (state.marked >= res.meta.length) state.marked = -1;
     if (viewer) {
       viewer.stop();
@@ -797,7 +858,18 @@
     if (extra != null && atomInfo.meta[extra]) { var e = atomInfo.meta[extra]; marks.push({ p: e.cart, r: e.r, color: 0x2b8cff }); }
     viewer.setMarks(marks);
   }
-  function refAtom() { return state.marked >= 0 ? state.marked : 0; }
+  /** the atom whose path is drawn during an operation: the marked one, else the first (in a supercell: the one nearest the middle) */
+  function refAtom() {
+    if (state.marked >= 0) return state.marked;
+    if (atomInfo.ref == null) {
+      atomInfo.ref = 0;
+      if (!isUnitCell(state.sc)) {
+        var rg = scRegion(state.sc), mid = SG.mvec(state.A, [0, 1, 2].map(function (i) { return (rg.lo[i] + rg.hi[i]) / 2; })), bd = Infinity;
+        atomInfo.meta.forEach(function (m, i) { var d = SG.vlen(SG.vsub(m.cart, mid)); if (d < bd - 1e-6) { bd = d; atomInfo.ref = i; } });
+      }
+    }
+    return atomInfo.ref;
+  }
   /** id of the displayed atom at fractional position p (exactly, else any lattice-equivalent one) */
   function atomAt(p, elName) {
     var best = -1, bd = 1e9;
@@ -889,7 +961,8 @@
   function playElement(e) {
     var op = state.group.ops[e.gen.oi];
     state.selEl = e.id; markRow(); if (viewer) viewer.highlight(e.id);
-    playOp(op.W, SG.vadd(op.w, e.gen.t));
+    var w = SG.vadd(op.w, e.gen.t);
+    playOp(op.W, toMiddle(op.W, w, elPoint(e)));
   }
 
   // ================================================================ operations
@@ -913,8 +986,15 @@
     var g = state.group, box = $('oplist'); box.innerHTML = '';
     $('opCount').textContent = g.order;
     var cen = $('cenOut'); cen.innerHTML = '';
+    cen.appendChild(document.createTextNode(T('latTrans') + ': '));
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(function (t, k) {
+      var b = el('button', 'ib', '<i>' + 'abc'[k] + '</i>'); b.style.marginRight = '4px';
+      b.title = T('opTranslation', { v: SG.fmtVec(t) });
+      b.onclick = function () { playOp(SG.I3(), t.slice()); };
+      cen.appendChild(b);
+    });
     if (g.cen.length > 1) {
-      cen.appendChild(document.createTextNode(T('centring') + ': '));
+      cen.appendChild(document.createTextNode(' ' + T('centring') + ': '));
       g.cen.forEach(function (c) {
         var b = el('button', 'ib', SG.fmtVec(c) + '+'); b.style.width = 'auto'; b.style.padding = '0 6px'; b.style.marginRight = '4px';
         b.onclick = function () { playOp(SG.I3(), c.slice()); };
@@ -947,14 +1027,24 @@
     var g = state.group, s = opSentence(g, W, w);
     if (!state.atoms) { state.atoms = true; viewer.gAtoms.visible = true; syncToolbar(); }
     var motion = SG.opMotion(state.A, W, w);
-    var pay = atomInfo.payload, extras = [];
-    atomInfo.meta.forEach(function (m) {
-      var tgt = SG.vadd(SG.mvec(W, m.pos), w), hit = false;
-      for (var i = 0; i < atomInfo.meta.length && !hit; i++) {
-        var q = atomInfo.meta[i];
-        if ((!m.el || q.el === m.el) && SG.vlen(SG.vsub(q.pos, tgt)) < 1e-3) hit = true;
+    var pay = atomInfo.payload, extras = [], B = {};
+    // atoms whose image is not drawn get a faint sphere there (looked up in boxes of 0.05)
+    function kf(v) { return Math.round(v * 20); }
+    atomInfo.meta.forEach(function (q, i) { var k = kf(q.pos[0]) + ',' + kf(q.pos[1]) + ',' + kf(q.pos[2]); (B[k] || (B[k] = [])).push(i); });
+    function hitAt(tgt, el) {
+      var x = kf(tgt[0]), y = kf(tgt[1]), z = kf(tgt[2]);
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) for (var dz = -1; dz <= 1; dz++) {
+        var l = B[(x + dx) + ',' + (y + dy) + ',' + (z + dz)] || [];
+        for (var i = 0; i < l.length; i++) {
+          var q = atomInfo.meta[l[i]];
+          if ((!el || q.el === el) && SG.vlen(SG.vsub(q.pos, tgt)) < 1e-3) return true;
+        }
       }
-      if (!hit) extras.push({ p: SG.mvec(state.A, tgt), r: m.r, color: m.el ? EXD.elements[m.el][0] : '#9aa3b2' });
+      return false;
+    }
+    atomInfo.meta.forEach(function (m) {
+      var tgt = SG.vadd(SG.mvec(W, m.pos), w);
+      if (!hitAt(tgt, m.el)) extras.push({ p: SG.mvec(state.A, tgt), r: m.r, color: m.el ? EXD.elements[m.el][0] : '#9aa3b2' });
     });
     var ref = atomInfo.meta[refAtom()];
     var msg = $('opmsg');
@@ -980,7 +1070,7 @@
     var showEls = !(state.quiz && !state.quiz.hint);
     SGDiagram.draw($('diagram'), {
       group: state.group, A: state.A, els: showEls ? shownEls().filter(function (e) { return shownCats()[e.cat]; }) : [],
-      atoms: atomInfo.meta, example: state.example, axis: state.proj, generic: !state.example,
+      atoms: atomInfo.diag || atomInfo.meta, example: state.example, axis: state.proj, generic: !state.example,
       dark: document.documentElement.getAttribute('data-theme') === 'dark', elements: EXD.elements
     });
     $('diagramNote').innerHTML = T(state.example ? 'diagAtoms' : 'diagNote', { d: '<i>' + state.proj + '</i>' });
@@ -1015,6 +1105,7 @@
       bs[i].classList.toggle('on', !!cc[c] && !!present[c]);
       bs[i].disabled = !present[c];
     }
+    $('scNote').hidden = !(viewer && viewer.repCapped);
     $('tLabels').classList.toggle('on', state.labels);
     $('tAtoms').classList.toggle('on', state.atoms);
     $('tAxes').classList.toggle('on', state.axes);
@@ -1041,6 +1132,7 @@
     $('tAxes').onclick = function () { state.axes = !state.axes; if (viewer) viewer.setAxesVisible(state.axes); syncToolbar(); };
     $('tSpin').onclick = function () { state.spin = !state.spin; if (viewer) viewer.setSpin(state.spin); syncToolbar(); };
     $('opacity').oninput = function () { state.opacityUser = +this.value; if (viewer) viewer.setPlaneOpacity(+this.value); };
+    $('scSel').onchange = function () { setSupercell(this.value.split('x').map(Number)); };
     $('elBadge').onclick = function () {
       if (state.subView) { exitSubView(); return; }
       if (state.symFocus || state.solo) { setSymFocus(0); return; }
@@ -1252,6 +1344,8 @@
       if (window.console) console.warn('3D view unavailable:', err);
     }
     setupToolbar(); setupSearch(); setupGuide(); setupLearn();
+    var sc0 = /^[123]x[123]x[123]$/.test(store('sg-sc') || '') ? store('sg-sc') : '1x1x1';
+    if ($('scSel').querySelector('option[value="' + sc0 + '"]')) { state.sc = sc0.split('x').map(Number); $('scSel').value = sc0; }
     setTheme(theme);
     I18N.set(lang);
     if (!fromHash()) { state.group = null; goHome(); }
