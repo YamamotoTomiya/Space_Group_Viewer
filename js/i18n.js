@@ -138,6 +138,11 @@
     subIso: { en: 'Not listed: subgroups of the same type (isomorphic subgroups, e.g. with a doubled axis), of which there are infinitely many.',
               ja: '同じ型の部分群（同形部分群。たとえば軸を 2 倍にしたもの）は無数にあるので載せていません。' },
 
+    supercell: { en: 'Cells', ja: '超格子' },
+    supercellT: { en: 'Show a block of several unit cells (a supercell): an operation then visibly carries the whole block onto itself.',
+                  ja: '単位胞をいくつも並べた範囲（超格子）を表示します。対称操作で結晶のかたまり全体が重なる様子が見えます。' },
+    scCapped: { en: 'Too many symmetry elements to repeat — drawn in the unit cell only', ja: '対称要素が多いので、元の単位胞にだけ描いています' },
+    latTrans: { en: 'Lattice translations', ja: '格子並進' },
     symElems: { en: 'Symmetry elements in the cell', ja: '単位胞内の対称要素' },
     elHint: { en: '◉ looks along an axis (or edge-on at a plane); ▶ performs the operation — the structure is carried onto itself.',
               ja: '◉ は軸方向（面は真横）から見る、▶ は操作を実行します。構造がそれ自身に重なることを確認できます。' },

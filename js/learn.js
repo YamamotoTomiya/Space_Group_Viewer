@@ -28,7 +28,7 @@
    * play: element symbol to animate (dir: its direction; cen: add that centring vector, e.g. the other glide of
    * an e plane), only: show that element alone (no element: none), shift: translation to animate, inv: centre of an
    * inversion to animate, look: 'a' | 'b' | 'c', cats: kinds of element to show, sub: [kind, number] of a maximal
-   * subgroup whose elements to show, wy (+ xyz): put the test atom on that Wyckoff position }
+   * subgroup whose elements to show, wy (+ xyz): put the test atom on that Wyckoff position, sc: supercell [na, nb, nc] }
    */
   function ACT(act, html, cls) {
     acts.push(act);
@@ -55,6 +55,12 @@
         PLAY({ ex: 'nacl', play: 'm', dir: [0, 0, 1], only: 1 }, L('reflection', '鏡映')) +
         PLAY({ ex: 'nacl', shift: [0.5, 0.5, 0], only: 1 }, L('shift (½, ½, 0)', '並進 (½, ½, 0)')) + '</div>' +
       P(L('The moving copy lands exactly on the original crystal.', '動いたコピーが元の結晶にぴったり重なります。')) +
+      P(L('A crystal goes on in every direction. Shown as a <b>supercell</b> — a block of several unit cells — the whole block is seen to land on itself (the <i>Cells</i> menu above the 3D view does the same for any group):',
+          '結晶はどの方向にも続いています。単位胞をいくつも並べた<b>超格子</b>で見ると、結晶のかたまり全体が重なる様子がわかります（3D 表示の上の「超格子」でも切り替えられます）：')) +
+      '<div class="lact">' +
+        PLAY({ ex: 'nacl', shift: [1, 0, 0], only: 1, sc: [2, 2, 2] }, L('shift by ' + a + ', 2×2×2', '並進 ' + a + '（2×2×2）')) +
+        PLAY({ ex: 'nacl', play: '4', dir: [0, 0, 1], only: 1, sc: [3, 3, 1] }, L('4-fold rotation, 3×3×1', '4回回転（3×3×1）')) +
+        ACT({ ex: 'nacl', sc: [1, 1, 1] }, L('back to 1×1×1', '1×1×1 に戻す')) + '</div>' +
       P(L('Only <b>230</b> space groups are possible in three dimensions. Each has a number from 1 to 230 and a symbol — rock salt is No. 225, ' + hm('Fm-3m') + '. The numbers run through the seven crystal systems:',
           '3次元の結晶がとりうる空間群は <b>230 種類</b>だけで、それぞれ 1–230 の番号と記号を持っています。岩塩は No. 225、' + hm('Fm-3m') + ' です。番号は7つの晶系の順に並んでいます。')) +
       '<div class="lbar" aria-hidden="true">' + counts.map(function (n, i) { return '<span style="flex:' + n + ';background:var(--sys' + i + ')"></span>'; }).join('') + '</div>' +
@@ -152,7 +158,8 @@
          SW('sw-screw') + '<b>' + L('Screw axis', 'らせん軸') + ' n<sub>m</sub></b> — ' +
          L('rotation by 360°/n with a shift of m/n of the period along the axis. ' + hm('3_2') + ': 120° and ⅔ of ' + c + '.',
            '360°/n 回転しながら、軸の方向に周期の m/n 進む。' + hm('3_2') + ' なら 120° 回って ' + c + ' の ⅔ 進む。') + '<br>' +
-         PLAY({ ex: 'quartz', play: '3_2', only: 1 }, L(hm('3_2') + ' in quartz', '水晶の ' + hm('3_2')))],
+         PLAY({ ex: 'quartz', play: '3_2', only: 1 }, L(hm('3_2') + ' in quartz', '水晶の ' + hm('3_2'))) +
+         PLAY({ ex: 'quartz', play: '3_2', only: 1, sc: [3, 3, 3] }, L('the same, 3×3×3', '同じ操作を 3×3×3 で'))],
         [hm('-1'),
          SW('sw-inv') + '<b>' + L('Centre of symmetry', '対称心') + '</b> — ' + L('inversion through a point.', '点を中心とする反転。') + '<br>' +
          PLAY({ ex: 'rutile', play: '-1', only: 1 }, L('in rutile', 'ルチルで'))],
