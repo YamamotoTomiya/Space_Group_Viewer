@@ -20,7 +20,8 @@
     dense: false, opacityUser: null,
     labels: true, labelsAuto: true, atoms: true, axes: true, spin: false,
     example: null, xyz: [0.14, 0.22, 0.09], wy: 0, motif: true,
-    marked: -1, proj: 'c', projAuto: true, quiz: null, open: {}, selEl: -1
+    marked: -1, proj: 'c', projAuto: true, quiz: null, open: {}, selEl: -1,
+    sym: null, symFocus: 0          // parts of the symbol (notation.js); the one whose direction is shown alone (0: none)
   };
   var viewer = null, cache = {}, atomInfo = { meta: [], payload: { spheres: [], sticks: [] } };
 
@@ -47,7 +48,7 @@
     var g = getGroup(n), changed = n !== state.n || !state.group;
     state.n = n; state.group = g;
     state.example = opts.example || null;
-    if (changed) { state.wy = 0; state.marked = -1; state.selEl = -1; state.open = {}; }
+    if (changed) { state.wy = 0; state.marked = -1; state.selEl = -1; state.open = {}; state.symFocus = 0; }
     if (changed || opts.example !== undefined) state.marked = -1;
     if (!opts.keepTab) state.tab = state.example && state.tab === 7 ? 7 : g.sysIndex;
     if (state.projAuto) state.proj = g.system === 'monoclinic' ? 'b' : 'c';
@@ -66,7 +67,7 @@
       if (changed || opts.resetView) viewer.setView('std', true);
     }
     hideOpMsg();
-    renderTabs(); renderChips(); renderInfo(); renderStruct(); rebuildAtoms(); renderElements(); renderOps(); syncToolbar();
+    renderTabs(); renderChips(); renderInfo(); renderSym(); renderStruct(); rebuildAtoms(); renderElements(); renderOps(); syncToolbar();
     $('bigNo').textContent = T('no') + ' ' + n;
     $('bigS').innerHTML = hm(g.hm);
     $('bigN').textContent = T(g.system) + (state.example ? ' · ' + state.example.name[I18N.get()] : '');
@@ -294,6 +295,91 @@
     var go = box.querySelector('[data-go]');
     if (go) go.onclick = function () { selectGroup(+go.getAttribute('data-go')); };
   }
+
+  // ================================================================ reading the symbol
+  var ALL_CATS = (function () { var o = {}; CATS.forEach(function (c) { o[c] = true; }); return o; })();
+  function focusedPart() { return state.symFocus > 0 && state.sym ? state.sym.parts[state.symFocus - 1] : null; }
+  function renderSym() {
+    var g = state.group, box = $('symBox');
+    state.sym = SGN.analyse(g, state.els);
+    box.innerHTML = SGN.panelHTML(state.sym, g);
+    var q = box.querySelectorAll('[data-k]');
+    for (var i = 0; i < q.length; i++) (function (e) {
+      var k = +e.getAttribute('data-k'), p = k > 0 ? state.sym.parts[k - 1] : null;
+      e.onmouseenter = function () { hoverSym(k, true); };
+      e.onmouseleave = function () { hoverSym(k, false); };
+      if (!p || !p.ids.length) return;
+      e.classList.add('act');
+      e.onclick = function () { setSymFocus(state.symFocus === k ? 0 : k); };
+      e.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); e.onclick(); } };
+    })(q[i]);
+    markSym();
+    applySymFocus(false);
+  }
+  function hoverSym(k, on) {
+    var q = $('symBox').querySelectorAll('[data-k="' + k + '"]');
+    for (var i = 0; i < q.length; i++) q[i].classList.toggle('hov', on);
+  }
+  function markSym() {
+    var q = $('symBox').querySelectorAll('[data-k]');
+    for (var i = 0; i < q.length; i++) {
+      var on = state.symFocus > 0 && +q[i].getAttribute('data-k') === state.symFocus;
+      q[i].classList.toggle('on', on);
+      if (q[i].hasAttribute('aria-pressed')) q[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function setSymFocus(k) {
+    state.symFocus = k;
+    markSym(); applySymFocus(k > 0); syncToolbar();
+  }
+  /** show only the elements of the focused direction (all kinds of them), or go back to the toolbar's choice */
+  function applySymFocus(turn) {
+    if (!viewer) return;
+    var p = focusedPart();
+    if (!p) { viewer.setHidden(null); viewer.setCats(shownCats()); return; }
+    var keep = {};
+    p.ids.forEach(function (id) { keep[id] = true; });
+    viewer.setHidden(function (e) { return !keep[e.id]; });
+    viewer.setCats(ALL_CATS);
+    if (turn && p.set) {
+      // along an axis; edge-on when there are planes, so that their axes lie in the picture
+      var d = SG.mvec(state.A, p.set.dirs[0]);
+      if (p.plane) viewer.lookEdgeOn(d); else viewer.lookAlong(d);
+    }
+  }
+  function clearSymFocus() {
+    if (!state.symFocus) return;
+    state.symFocus = 0; markSym();
+    if (viewer) viewer.setHidden(null);
+  }
+
+  // ================================================================ notation guide
+  function openGuide() {
+    var dlg = $('guide'), body = $('guideBody');
+    body.innerHTML = SGN.guideHTML(getGroup);
+    var bs = body.querySelectorAll('[data-go]');
+    for (var i = 0; i < bs.length; i++) bs[i].onclick = (function (b) {
+      return function () {
+        dlg.close();
+        if (state.quiz) endQuiz();
+        selectGroup(+b.getAttribute('data-go'));
+        if (window.innerWidth <= 1040) $('stage').scrollIntoView({ block: 'start' });
+      };
+    })(bs[i]);
+    var ts = body.querySelectorAll('[data-sec]');
+    for (i = 0; i < ts.length; i++) ts[i].onclick = (function (b) {
+      return function () { var s = document.getElementById(b.getAttribute('data-sec')); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    })(ts[i]);
+    if (!dlg.open) { dlg.showModal(); body.scrollTop = 0; body.focus(); }   // keys scroll the text at once
+  }
+  function setupGuide() {
+    var dlg = $('guide');
+    $('guideBtn').onclick = openGuide;
+    $('guideBtn2').onclick = openGuide;
+    $('guideClose').onclick = function () { dlg.close(); };
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // click on the backdrop
+  }
+
   var O2 = { 48: 1, 50: 1, 59: 1, 68: 1, 70: 1, 85: 1, 86: 1, 88: 1, 125: 1, 126: 1, 129: 1, 130: 1, 133: 1, 134: 1, 137: 1, 138: 1,
              141: 1, 142: 1, 201: 1, 203: 1, 222: 1, 224: 1, 227: 1, 228: 1 };
   function originChoice2(g) { return !!O2[g.n]; }
@@ -674,6 +760,11 @@
     state.els.forEach(function (e) { if (sc[e.cat]) shown++; });
     badge.hidden = !state.els.length || shown === state.els.length || !!(state.quiz && !state.quiz.hint);
     badge.innerHTML = T('shownOf', { a: shown, b: state.els.length }) + ' · <u>' + T('showAll') + '</u>';
+    var fp = focusedPart();
+    if (fp) {
+      badge.hidden = false;
+      badge.innerHTML = T('symOnly', { s: hm(fp.tok), d: fp.set ? SG.hmHTML(fp.set.br) : hm('-1') }) + ' · <u>' + T('showAll') + '</u>';
+    }
     for (var i = 0; i < bs.length; i++) {
       var c = bs[i].getAttribute('data-cat');
       if (c === 'all') { bs[i].classList.toggle('on', all); continue; }
@@ -690,6 +781,7 @@
     for (var i = 0; i < bs.length; i++) bs[i].onclick = (function (b) {
       return function () {
         var c = b.getAttribute('data-cat'), cc = cats();
+        clearSymFocus();
         if (c === 'all') {
           var present = {}; state.els.forEach(function (e) { present[e.cat] = true; });
           var all = CATS.every(function (k) { return cc[k] || !present[k]; });
@@ -706,6 +798,7 @@
     $('tSpin').onclick = function () { state.spin = !state.spin; if (viewer) viewer.setSpin(state.spin); syncToolbar(); };
     $('opacity').oninput = function () { state.opacityUser = +this.value; if (viewer) viewer.setPlaneOpacity(+this.value); };
     $('elBadge').onclick = function () {
+      if (state.symFocus) { setSymFocus(0); return; }
       var cc = cats(); CATS.forEach(function (k) { cc[k] = true; });
       if (viewer) viewer.setCats(cc);
       syncToolbar(); drawDiagram();
@@ -727,7 +820,7 @@
     };
     document.addEventListener('keydown', function (e) {
       var t = e.target && e.target.tagName;
-      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey || state.quiz) return;
+      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey || state.quiz || $('guide').open) return;
       if (e.key === 'ArrowLeft') $('prevBtn').onclick();
       else if (e.key === 'ArrowRight') $('nextBtn').onclick();
     });
@@ -750,7 +843,8 @@
     document.documentElement.setAttribute('data-theme', t);
     if (viewer) viewer.setTheme(t === 'dark' ? { fg: '#e7ecf3', bg: '#141a23', cell: 0x9aa6b8 } : { fg: '#18202c', bg: '#ffffff', cell: 0x5d6677 });
     if (state.group) {
-      if (viewer) { viewer.setCats(shownCats()); viewer.setLabels(state.labels); viewer.setPlaneOpacity(planeOpacity()); }
+      if (viewer) { viewer.setLabels(state.labels); viewer.setPlaneOpacity(planeOpacity()); }
+      applySymFocus(false);             // the elements were rebuilt: restore the categories (and the focus, if any)
       drawDiagram();
     }
   }
@@ -784,6 +878,7 @@
     $('quizBtn').textContent = T(state.quiz ? 'endQuiz' : 'quiz');
     fitCanvas();
     if (state.group) { selectGroup(state.n, { example: state.example, keepTab: true }); if (state.quiz) renderQuiz(); }
+    if ($('guide').open) openGuide();
   }
 
   // ================================================================ hover / pick in 3D
@@ -821,6 +916,7 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function startQuiz() {
     state.quiz = { right: 0, total: 0, hint: false, done: false, first: true, tried: {} };
+    clearSymFocus();
     document.body.classList.add('quiz');
     $('quizBtn').textContent = T('endQuiz'); $('quizBtn').classList.add('on');
     nextQuestion();
@@ -911,7 +1007,7 @@
       viewer = null; $('nogl').hidden = false;
       if (window.console) console.warn('3D view unavailable:', err);
     }
-    setupToolbar(); setupSearch();
+    setupToolbar(); setupSearch(); setupGuide();
     setTheme(theme);
     I18N.set(lang);
     if (!fromHash()) { state.group = null; goHome(); }

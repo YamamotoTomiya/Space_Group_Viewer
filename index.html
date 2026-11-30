@@ -27,6 +27,7 @@
       <button class="btn icon" id="prevBtn" data-i18n-title="prev" aria-label="Previous">◀</button>
       <button class="btn icon" id="nextBtn" data-i18n-title="next" aria-label="Next">▶</button>
     </div>
+    <button class="btn" id="guideBtn" data-i18n="notation" aria-haspopup="dialog"></button>
     <button class="btn" id="quizBtn" data-i18n="quiz"></button>
     <div class="seg" id="langs" role="group" aria-label="Language"></div>
     <button class="btn icon" id="themeBtn" data-i18n-title="theme" aria-label="Theme">◐</button>
@@ -82,6 +83,12 @@
 
     <div class="panel" id="pInfo"></div>
 
+    <div class="panel" id="pSym">
+      <div class="phead"><h2 data-i18n="symRead"></h2><button class="lnk" id="guideBtn2" data-i18n="symRules" aria-haspopup="dialog"></button></div>
+      <div id="symBox"></div>
+      <p class="muted" data-i18n="symHint"></p>
+    </div>
+
     <div class="panel" id="pStruct">
       <div class="phead"><h2 data-i18n="structure"></h2></div>
       <select id="modeSel" class="wide" aria-label="Structure"></select>
@@ -118,6 +125,14 @@
   </aside>
 </main>
 
+<dialog id="guide" class="guide" aria-labelledby="guideTitle">
+  <div class="ghead">
+    <h2 id="guideTitle" data-i18n="notationTitle"></h2>
+    <button class="btn icon" id="guideClose" data-i18n-title="close" aria-label="Close">✕</button>
+  </div>
+  <div class="gbody" id="guideBody" tabindex="-1"></div>
+</dialog>
+
 <footer class="foot">
   <p data-i18n="footer"></p>
   <p class="credit" data-i18n="credit"></p>
@@ -130,6 +145,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/diagram.js"></script>
+<script src="js/notation.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

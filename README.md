@@ -13,6 +13,8 @@ It was inspired by [The 32 Crystal Classes in 3D](https://crystalsymmetry.github
 - **Symmetry elements in 3D** — rotation axes, screw axes (dashed), rotoinversion axes, mirror planes, glide planes (dashed edge, with an arrow for the glide vector) and inversion centres. Each kind can be switched on and off, labelled, and viewed along the axis or edge-on.
 - **General and special positions** — move a test atom with the x, y, z sliders and all equivalent positions follow; on a symmetry element the copies merge. Any of the 1731 Wyckoff positions can be selected, with its multiplicity and site symmetry.
 - **Animated symmetry operations** — click an operation (or the ▶ of a symmetry element) and a copy of the structure is carried continuously onto the original by the screw motion, reflection, inversion and so on.
+- **Reading the symbol** — every symbol is taken apart: the lattice letter, and for each symmetry direction the axis along it and the plane perpendicular to it, with their screw and glide shifts and the other elements that share the direction. Clicking a direction shows only its elements in 3D, seen along it or with its planes edge-on. The panel also derives the short symbol, the point group and the meaning of the Schoenflies symbol.
+- **Notation guide** — the *Notation* button explains how space-group symbols are written: the lattice letters P, A, B, C, I, F and R (with drawings, and why R occurs only in the trigonal system), the 14 Bravais lattices, the symmetry directions of each crystal system, the symbols of the symmetry elements, full and short symbols, which element a symbol names, reading the point group, and Schoenflies symbols.
 - **Projections** — 2D diagrams along a, b and c with symbols modelled on *International Tables for Crystallography*, Vol. A (ITA), including heights and handedness.
 - **Quiz** — identify the space group of a pattern whose symmetry elements are hidden.
 - Light and dark themes; works on phones.
@@ -53,6 +55,7 @@ All paths are relative, so the repository can have any name.
 | `js/viewer.js` | 3D view, animation and the gallery thumbnails (three.js) |
 | `js/diagram.js` | 2D projection (SVG) |
 | `js/app.js`, `js/i18n.js` | Interface logic; English and Japanese strings |
+| `js/notation.js` | Reading Hermann–Mauguin symbols: the parts of a symbol and their directions, lattice drawings, and the notation guide (English and Japanese) |
 | `js/examples.js` | Example crystal structures |
 | `data/spacegroups.js` | Symmetry operations, symbols and Wyckoff positions of the 230 space groups (generated) |
 | `tools/build_data.py` | Generator for the file above |
