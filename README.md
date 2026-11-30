@@ -41,6 +41,8 @@ Open `index.html` in a browser. There is no build step and the page makes no net
 python3 -m http.server 8000   # then open http://localhost:8000/
 ```
 
+On a remote machine (SSH), forward the port first — in VS Code, *Ports → Forward a Port → 8000* — and open http://localhost:8000/ in the local browser.
+
 ## Host your own copy on GitHub Pages
 
 1. Fork this repository, or push a copy of it to a repository of your own.
@@ -48,6 +50,8 @@ python3 -m http.server 8000   # then open http://localhost:8000/
 3. After a few minutes the site is available at `https://<user>.github.io/<repository>/`.
 
 All paths are relative, so the repository can have any name.
+
+The scripts and the stylesheet are loaded with a version parameter (`?v=…` in `index.html`). Bump it whenever any of these files change: GitHub Pages lets browsers cache files for ten minutes, and without a new version number a browser may combine a new page with old scripts or the other way round. Should the page still meet older scripts, it reloads itself once and otherwise asks for a reload.
 
 ## Layout
 

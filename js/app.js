@@ -1331,7 +1331,25 @@
   }
 
   // ================================================================ start
+  /**
+   * Just after an update, a browser (or the GitHub Pages cache) may still hand out the old page with the new
+   * scripts. If elements this script needs are missing, load the page once more; if that does not help, say so.
+   * (Add the id of any new element the script relies on.)
+   */
+  var NEEDS = ['scSel', 'scNote', 'pSub', 'subBox', 'wyTable', 'pLearn', 'learnBox', 'learnToggle', 'pSym', 'symBox', 'guide', 'guideBody', 'guideBtn2'];
+  function stalePage() {
+    var missing = NEEDS.filter(function (id) { return !$(id); });
+    if (!missing.length) { try { sessionStorage.removeItem('sg-stale'); } catch (e) { /* private mode */ } return false; }
+    try {
+      if (!sessionStorage.getItem('sg-stale')) { sessionStorage.setItem('sg-stale', '1'); location.reload(); return true; }
+    } catch (e) { /* no session storage: show the note */ }
+    var d = el('div', 'stale', 'This page has been updated — please reload it (Ctrl+Shift+R, on a Mac ⌘⇧R).<br>' +
+                                'ページが更新されています。再読み込み（Ctrl+Shift+R、Mac では ⌘⇧R）してください。');
+    document.body.insertBefore(d, document.body.firstChild);
+    return true;
+  }
   function init() {
+    if (stalePage()) return;
     // language: URL parameter > saved choice > browser language (Japanese browsers get ja, everyone else en)
     var lang = urlLang() || store('sg-lang') || ((navigator.language || 'en').toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en');
     var theme = store('sg-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
