@@ -22,7 +22,8 @@
     example: null, xyz: [0.14, 0.22, 0.09], wy: 0, motif: true,
     marked: -1, proj: 'c', projAuto: true, quiz: null, open: {}, selEl: -1,
     sym: null, symFocus: 0,         // parts of the symbol (notation.js); the one whose direction is shown alone (0: none)
-    solo: null                      // ids of the elements shown alone by the lesson (learn.js); [] hides all, null: off
+    solo: null,                     // ids of the elements shown alone by the lesson (learn.js); [] hides all, null: off
+    subView: null                   // a subgroup whose elements the 3D view shows in place of the group's: {kind, i, e, h, els}
   };
   var viewer = null, cache = {}, atomInfo = { meta: [], payload: { spheres: [], sticks: [] } };
 
@@ -34,6 +35,8 @@
     return Math.round(100 * 0.22 * Math.min(1, Math.sqrt(6 / Math.max(1, n)))) / 100;
   }
   function shownCats() { return state.quiz && !state.quiz.hint ? noCats() : cats(); }
+  /** the elements in the 3D view: the group's, or those of the subgroup shown in its place */
+  function shownEls() { return state.subView ? state.subView.els : state.els; }
   function getGroup(n) { return cache[n] || (cache[n] = SG.buildGroup(D.groups[n - 1])); }
   function hm(s) { return '<span class="hm">' + SG.hmHTML(s) + '</span>'; }
   function formulaHTML(f) { return f.replace(/(\d+)/g, '<sub>$1</sub>'); }
@@ -50,7 +53,7 @@
     state.n = n; state.group = g;
     state.example = opts.example || null;
     if (changed) { state.wy = 0; state.marked = -1; state.selEl = -1; state.open = {}; state.symFocus = 0; }
-    if (changed || exChanged) state.solo = null;
+    if (changed || exChanged) { state.solo = null; state.subView = null; }
     if (changed || opts.example !== undefined) state.marked = -1;
     if (!opts.keepTab) state.tab = state.example && state.tab === 7 ? 7 : g.sysIndex;
     if (state.projAuto) state.proj = g.system === 'monoclinic' ? 'b' : 'c';
@@ -69,7 +72,8 @@
       if (changed || opts.resetView) viewer.setView('std', true);
     }
     hideOpMsg();
-    renderTabs(); renderChips(); renderInfo(); renderSym(); renderStruct(); rebuildAtoms(); renderElements(); renderOps(); syncToolbar();
+    renderTabs(); renderChips(); renderInfo(); renderSym(); renderSub(); renderStruct(); rebuildAtoms(); renderElements(); renderOps(); syncToolbar();
+    if (state.subView) applySubView();       // (same group, e.g. after a change of language: keep the subgroup in view)
     $('bigNo').textContent = T('no') + ' ' + n;
     $('bigS').innerHTML = hm(g.hm);
     $('bigN').textContent = T(g.system) + (state.example ? ' · ' + state.example.name[I18N.get()] : '');
@@ -332,6 +336,7 @@
     }
   }
   function setSymFocus(k) {
+    if (state.subView) exitSubView();
     state.symFocus = k; state.solo = null;
     markSym(); applySymFocus(k > 0); syncToolbar();
   }
@@ -385,12 +390,127 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // click on the backdrop
   }
 
+  // ================================================================ subgroups and supergroups (data/subgroups.js)
+  var SUPER = null;
+  /** minimal supergroups of group n: [{n, kind, index}] (the groups that list n as a maximal subgroup) */
+  function supergroups(n) {
+    if (!SUPER) {
+      SUPER = {};
+      window.SG_SUB.forEach(function (r, gi) {
+        ['t', 'k'].forEach(function (kind) {
+          r[kind].forEach(function (e) {
+            var l = SUPER[e[1]] || (SUPER[e[1]] = []), key = (gi + 1) + kind + e[0];
+            if (!l.some(function (x) { return x.key === key; })) l.push({ key: key, n: gi + 1, kind: kind, index: e[0] });
+          });
+        });
+      });
+      Object.keys(SUPER).forEach(function (k) { SUPER[k].sort(function (a, b) { return a.n - b.n || a.index - b.index; }); });
+    }
+    return SUPER[n] || [];
+  }
+  function basisHTML(b) { return b.replace(/-/g, '−').replace(/,/g, ', ').replace(/([abc])/g, '<i>$1</i>'); }
+  function originHTML(o) { return o.split(',').map(function (x) { return SG.fmtFrac(SG.parseNum(x)); }).join(', '); }
+  function renderSub() {
+    var g = state.group, r = window.SG_SUB[g.n - 1], box = $('subBox');
+    var h = '<div class="sgl" title="' + T('subSuperT') + '">' + T('subSuper') + '</div><div class="sgchips">';
+    var sup = supergroups(g.n);
+    h += sup.length ? sup.map(function (x) {
+      return '<button type="button" class="sgchip" data-go="' + x.n + '"><span class="sgi ' + x.kind + '">' + x.kind + x.index + '</span>' +
+        hm(D.groups[x.n - 1].hm) + '</button>';
+    }).join('') : '<span class="muted0">' + T('subNone') + '</span>';
+    h += '</div><div class="sgme"><span class="sgarr" aria-hidden="true">↑</span>' + hm(g.hm) + ' <span class="sgn">No. ' + g.n + '</span><span class="sgarr" aria-hidden="true">↓</span></div>';
+    // one row per type: the classes of the same type are listed with their cells
+    function section(kind, sub, title) {
+      var list = r[kind].map(function (e, i) { return { e: e, i: i }; }).filter(function (x) { return kind === 't' || x.e[5] === sub; });
+      var out = '<div class="sgl">' + T(title) + '</div>';
+      if (!list.length) return out + '<div class="sgrows"><span class="muted0">' + T('subNone') + '</span></div>';
+      var types = [];
+      list.forEach(function (x) {
+        var t = types.filter(function (y) { return y.e[0] === x.e[0] && y.e[1] === x.e[1]; })[0];
+        if (t) t.cls.push(x); else types.push({ e: x.e, cls: [x] });
+      });
+      out += '<div class="sgrows">';
+      types.forEach(function (t) {
+        var e = t.e, conj = t.cls.reduce(function (s, x) { return s + x.e[2]; }, 0);
+        var cells = t.cls.map(function (x) {
+          var b = x.e[3], o = x.e[4], id = b === 'a,b,c' && !o;
+          return id ? '' : '<span class="sgcell" title="' + T('subCell', { b: b.replace(/-/g, '−'), o: o ? T('subOrigin', { o: o }) : '' }) + '">' +
+            basisHTML(b) + (o ? '<span class="sgo">; ' + originHTML(o) + '</span>' : '') + '</span>';
+        }).filter(Boolean);
+        var show = (kind === 't' || sub === 'a') ? '<button type="button" class="ib sgv" data-sv="' + kind + ':' + t.cls[0].i + '" title="' + T('subShow') + '">◐</button>' : '';
+        out += '<div class="sgr"><span class="sgi ' + kind + '">' + kind + e[0] + '</span><button type="button" class="go" data-go="' + e[1] + '">' + hm(D.groups[e[1] - 1].hm) +
+          '</button><span class="sgn">' + e[1] + '</span>' + (conj > 1 ? '<span class="sgc" title="' + T('subConj', { n: conj }) + '">×' + conj + '</span>' : '') + show +
+          (cells.length ? '<div class="sgcells">' + cells.join('<span class="sgsep"> · </span>') + '</div>' : '') + '</div>';
+      });
+      return out + '</div>';
+    }
+    h += section('t', null, 'subT') + section('k', 'a', 'subKa') + section('k', 'b', 'subKb');
+    box.innerHTML = h;
+    var q = box.querySelectorAll('[data-go]');
+    for (var i = 0; i < q.length; i++) q[i].onclick = (function (b) { return function () { selectGroup(+b.getAttribute('data-go')); }; })(q[i]);
+    q = box.querySelectorAll('[data-sv]');
+    for (i = 0; i < q.length; i++) q[i].onclick = (function (b) {
+      return function () {
+        var v = b.getAttribute('data-sv').split(':'), sv = state.subView;
+        if (sv && sv.kind === v[0] && sv.i === +v[1]) exitSubView(); else enterSubView(v[0], +v[1]);
+      };
+    })(q[i]);
+    markSub();
+  }
+  function markSub() {
+    var q = $('subBox').querySelectorAll('[data-sv]'), sv = state.subView;
+    for (var i = 0; i < q.length; i++) {
+      var on = !!sv && q[i].getAttribute('data-sv') === sv.kind + ':' + sv.i;
+      q[i].classList.toggle('on', on); q[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  /** the subgroup (t, or k of type IIa) as a group in the same cell: only its operations, only its centring */
+  function subGroupObject(g, kind, e) {
+    var ops = [], cen;
+    function add(r, ri, c, ci) {
+      ops.push({ W: r.W, w: [SG.mod1(r.w[0] + c[0]), SG.mod1(r.w[1] + c[1]), SG.mod1(r.w[2] + c[2])], rep: ri, cen: ci, geom: r.geom });
+    }
+    if (kind === 't') {
+      var keep = e[5].split(',').map(Number);
+      cen = g.cen;
+      cen.forEach(function (c, ci) { keep.forEach(function (ri) { add(g.reps[ri], ri, c, ci); }); });
+    } else {
+      var kept = e[7].split('').map(Number);
+      cen = kept.map(function (ci) { return g.cen[ci]; });
+      kept.forEach(function (ci) {
+        g.reps.forEach(function (r, ri) { add(r, ri, SG.vadd(g.cen[+e[6][ri]], g.cen[ci]), ci); });
+      });
+    }
+    return { n: g.n, ops: ops, cen: cen, A: g.A, system: g.system, reps: g.reps };
+  }
+  function enterSubView(kind, i) {
+    var g = state.group, e = window.SG_SUB[g.n - 1][kind][i];
+    clearSymFocus(); markSym();
+    var c = cats();
+    if (!CATS.some(function (k) { return c[k]; })) CATS.forEach(function (k) { c[k] = state.catsDense[k]; });
+    state.subView = { kind: kind, i: i, e: e, els: SG.findElements(subGroupObject(g, kind, e)) };
+    applySubView();
+  }
+  function applySubView() {
+    if (viewer) {
+      viewer.setElements(shownEls()); viewer.setLabels(state.labels); viewer.setPlaneOpacity(planeOpacity());
+      viewer.setHidden(null); viewer.setCats(shownCats());
+    }
+    syncToolbar(); markSub(); drawDiagram();
+  }
+  function exitSubView() {
+    if (!state.subView) return;
+    state.subView = null;
+    applySubView();
+  }
+
   // ================================================================ the lesson on the start page (learn.js)
   var learnOpen = true, learnDrawn = null;     // learnDrawn: the language the lesson was last drawn in
   var learnApi = {
     show: learnShow,
     go: function (n) { if (state.quiz) endQuiz(); state.tab = 7; selectGroup(n, { keepTab: true, resetView: true }); showStage(); },
-    guide: openGuide
+    guide: openGuide,
+    getGroup: getGroup
   };
   function syncLearn() {
     var on = state.tab === 7;
@@ -410,6 +530,16 @@
     var ex = a.ex ? exampleById(a.ex) : null;
     state.tab = 7;
     selectGroup(ex ? ex.sg : a.n, { example: ex, keepTab: true, resetView: true });
+    exitSubView();
+    if (a.cats) { var cc = cats(); CATS.forEach(function (k) { cc[k] = a.cats.indexOf(k) >= 0; }); if (viewer) viewer.setCats(cc); syncToolbar(); drawDiagram(); }
+    if (a.sub) {                       // [kind, number]: show the elements of that maximal subgroup
+      var list = window.SG_SUB[state.n - 1][a.sub[0]];
+      for (var si = 0; si < list.length; si++) if (list[si][1] === a.sub[1]) { enterSubView(a.sub[0], si); break; }
+    }
+    if (a.wy != null) {               // put the test atom on a Wyckoff position
+      state.wy = a.wy; if (a.xyz) state.xyz = a.xyz.slice(); state.marked = -1;
+      renderStruct(); rebuildAtoms();
+    }
     if (a.k) setSymFocus(a.k);
     var e = a.play ? pickElement(a.play, a.dir) : null;
     if (a.only) { state.symFocus = 0; state.solo = e ? [e.id] : []; markSym(); applySymFocus(false); syncToolbar(); }
@@ -422,6 +552,7 @@
       state.selEl = e.id; markRow(); if (viewer) viewer.highlight(e.id);
       playOp(op.W, w);
     } else if (a.shift) playOp(SG.I3(), a.shift.slice());
+    else if (a.inv) playOp([[-1, 0, 0], [0, -1, 0], [0, 0, -1]], SG.vscale(a.inv, 2));
     showStage();
   }
   /** the element with symbol sym (along, or perpendicular to, the lattice direction dir) nearest to the middle of the cell */
@@ -467,13 +598,43 @@
     $('exampleBox').hidden = !state.example;
     if (state.example) { renderExampleInfo(); return; }
 
-    var wsel = $('wySel'); wsel.innerHTML = '';
+    // the Wyckoff positions: click a row to put the test atom there
+    var tab = $('wyTable'), info = wyInfo(g);
+    var h = '<div class="wyh"><span>' + T('wyPos') + '</span><span>' + T('wySite') + '</span><span>' + T('wyCoord') +
+            '</span><span title="' + T('wyFreeT') + '">' + T('wyFree') + '</span></div>';
     SG.wyParsed(g).forEach(function (wp, i) {
-      var txt = wp.mult + wp.letter + '   ' + SG.opString(wp.M, wp.v) + (i === 0 ? '   (' + T('general') + ')' : '');
-      var op = el('option', '', txt); op.value = i; wsel.appendChild(op);
+      h += '<button type="button" class="wyr" role="option" data-i="' + i + '">' +
+        '<span class="wm">' + wp.mult + '<i>' + wp.letter + '</i></span><span class="hm">' + SG.hmHTML(info[i].pg) + '</span>' +
+        '<span class="wc">' + SG.opString(wp.M, wp.v) + (i === 0 ? ' <span class="wg">' + T('general') + '</span>' : '') +
+        '</span><span class="wd">' + wp.free.length + '</span></button>';
     });
-    wsel.value = state.wy;
+    tab.innerHTML = h;
+    var rows = tab.querySelectorAll('.wyr');
+    for (var i = 0; i < rows.length; i++) rows[i].onclick = (function (k) {
+      return function () { state.wy = k; state.marked = -1; markWy(); renderSliders(); rebuildAtoms(); };
+    })(i);
+    markWy(true);
     renderSliders();
+  }
+  /** site symmetry of every Wyckoff position (at a generic value of its free parameters) */
+  var wyInfoCache = {};
+  function wyInfo(g) {
+    return wyInfoCache[g.n] || (wyInfoCache[g.n] = SG.wyParsed(g).map(function (wp, i) {
+      var ss = SG.siteSymmetry(g, SG.wyckoffPoint(g, i, [0.1371, 0.2633, 0.3859]));
+      return { pg: ss.pg, order: ss.order };
+    }));
+  }
+  function markWy(scroll) {
+    var tab = $('wyTable'), rows = tab.querySelectorAll('.wyr'), on = null;
+    for (var i = 0; i < rows.length; i++) {
+      var sel = +rows[i].getAttribute('data-i') === state.wy;
+      rows[i].classList.toggle('on', sel); rows[i].setAttribute('aria-selected', sel ? 'true' : 'false');
+      if (sel) on = rows[i];
+    }
+    if (scroll && on) {
+      var top = on.offsetTop - tab.offsetTop;
+      if (top < tab.scrollTop || top > tab.scrollTop + tab.clientHeight - on.offsetHeight) tab.scrollTop = Math.max(0, top - 40);
+    }
   }
   function renderSliders() {
     var g = state.group, box = $('sliders'), free = SG.wyParsed(g)[state.wy].free;
@@ -490,7 +651,11 @@
   }
   function renderSiteOut() {
     var g = state.group, w = SG.identifyWyckoff(g, currentPos());
-    $('siteOut').innerHTML = T('siteOut', { w: w.mult + '<i>' + w.letter + '</i>', m: w.mult, s: hm(w.site.pg) });
+    var wp = SG.wyParsed(g)[state.wy], nf = wp.free.length, info = wyInfo(g)[state.wy];
+    var c = SG.opString(wp.M, wp.v), f = wp.free.map(function (j) { return '<i>' + 'xyz'[j] + '</i>'; }).join(', ');
+    $('siteOut').innerHTML = T('siteOut', { w: w.mult + '<i>' + w.letter + '</i>', m: w.mult, s: hm(w.site.pg) }) +
+      '<div class="dof">' + T(nf === 0 ? 'dof0' : nf === 3 ? 'dof3' : 'dofN', { n: nf, c: c, f: f }) + '</div>' +
+      '<div class="dof">' + T('wyRule', { m: wp.mult, o: info.order, g: g.order }) + '</div>';
   }
   function renderExampleInfo() {
     var ex = state.example, g = state.group, c = SG.completeCell(g, ex.cell), box = $('exampleBox');
@@ -500,18 +665,25 @@
     if (c.al !== 90) cellTxt += ', α = ' + c.al + '°';
     if (c.be !== 90) cellTxt += ', β = ' + c.be + '°';
     if (c.ga !== 90) cellTxt += ', γ = ' + c.ga + '°';
-    var rows = '', total = 0;
+    var rows = '', total = 0, nfree = 0;
     ex.atoms.forEach(function (at) {
       var pos = [at[1], at[2], at[3]], w = SG.identifyWyckoff(g, pos);
+      var free = w.index >= 0 ? SG.wyParsed(g)[w.index].free : [];
+      nfree += free.length;
       total += w.mult;
       rows += '<tr><td><span class="dot" style="background:' + EXD.elements[at[0]][0] + '"></span>' + at[0] + '</td><td>' + w.mult + '<i>' + w.letter +
-        '</i></td><td>' + hm(w.site.pg) + '</td><td class="num">' + pos.map(function (v) { return SG.fmtFrac(v); }).join(', ') + '</td></tr>';
+        '</i></td><td>' + hm(w.site.pg) + '</td><td class="num">' + pos.map(function (v) { return SG.fmtFrac(v); }).join(', ') + '</td><td class="fp">' +
+        (free.length ? free.map(function (j) { return '<i>' + 'xyz'[j] + '</i>'; }).join(', ') : '–') + '</td></tr>';
     });
+    // the numbers that fix the structure: lattice constants allowed by the crystal system + free coordinates
+    var lat = [['a', 'b', 'c', 'α', 'β', 'γ'], ['a', 'b', 'c', 'β'], ['a', 'b', 'c'], ['a', 'c'], ['a', 'c'], ['a', 'c'], ['a']][g.sysIndex];
     box.innerHTML = '<div class="exname">' + formulaHTML(ex.formula) + ' — ' + ex.name[I18N.get()] + '</div>' +
       '<div class="exsub">' + T('cellPar') + ': ' + cellTxt + '</div>' +
       '<table class="atable"><tr><th>' + T('atomEl') + '</th><th>' + T('atomWy') + '</th><th>' + T('atomSym') +
-      '</th><th style="text-align:right"><i>x, y, z</i></th></tr>' + rows + '</table>' +
-      '<p class="muted">' + T('atomsPerCell', { n: total }) + '</p>';
+      '</th><th style="text-align:right"><i>x, y, z</i></th><th title="' + T('wyFreeT') + '">' + T('atomFree') + '</th></tr>' + rows + '</table>' +
+      '<p class="muted">' + T('atomsPerCell', { n: total }) + '</p>' +
+      '<p class="muted">' + T('dofSum', { l: lat.length, ln: lat.map(function (x) { return /[a-c]/.test(x) ? '<i>' + x + '</i>' : x; }).join(', '),
+                                          c: nfree, t: lat.length + nfree }) + '</p>';
   }
 
   // ================================================================ atoms
@@ -807,7 +979,7 @@
     for (var i = 0; i < seg.children.length; i++) seg.children[i].className = seg.children[i].dataset.ax === state.proj ? 'on' : '';
     var showEls = !(state.quiz && !state.quiz.hint);
     SGDiagram.draw($('diagram'), {
-      group: state.group, A: state.A, els: showEls ? state.els.filter(function (e) { return cats()[e.cat]; }) : [],
+      group: state.group, A: state.A, els: showEls ? shownEls().filter(function (e) { return shownCats()[e.cat]; }) : [],
       atoms: atomInfo.meta, example: state.example, axis: state.proj, generic: !state.example,
       dark: document.documentElement.getAttribute('data-theme') === 'dark', elements: EXD.elements
     });
@@ -816,19 +988,23 @@
 
   // ================================================================ toolbar, theme, language
   function syncToolbar() {
-    var bs = document.querySelectorAll('.tb[data-cat]'), all = true, cc = cats();
-    var present = {}; state.els.forEach(function (e) { present[e.cat] = true; });
+    var bs = document.querySelectorAll('.tb[data-cat]'), all = true, cc = cats(), els = shownEls();
+    var present = {}; els.forEach(function (e) { present[e.cat] = true; });
     CATS.forEach(function (c) { if (present[c] && !cc[c]) all = false; });
     $('opacity').value = planeOpacity();
     // how many of the elements are currently drawn
     var shown = 0, sc = shownCats(), badge = $('elBadge');
-    state.els.forEach(function (e) { if (sc[e.cat]) shown++; });
-    badge.hidden = !state.els.length || shown === state.els.length || !!(state.quiz && !state.quiz.hint);
-    badge.innerHTML = T('shownOf', { a: shown, b: state.els.length }) + ' · <u>' + T('showAll') + '</u>';
+    els.forEach(function (e) { if (sc[e.cat]) shown++; });
+    badge.hidden = !els.length || shown === els.length || !!(state.quiz && !state.quiz.hint);
+    badge.innerHTML = T('shownOf', { a: shown, b: els.length }) + ' · <u>' + T('showAll') + '</u>';
     var fp = focusedPart(), se = state.solo && state.solo.length ? state.els[state.solo[0]] : null;
     if (fp) {
       badge.hidden = false;
       badge.innerHTML = T('symOnly', { s: hm(fp.tok), d: fp.set ? SG.hmHTML(fp.set.br) : hm('-1') }) + ' · <u>' + T('showAll') + '</u>';
+    } else if (state.subView) {
+      var sv = state.subView;
+      badge.hidden = false;
+      badge.innerHTML = T('subOnly', { s: hm(D.groups[sv.e[1] - 1].hm), k: sv.kind + sv.e[0] }) + ' · <u>' + T('subBack', { s: hm(state.group.hm) }) + '</u>';
     } else if (state.solo) {
       badge.hidden = false;
       badge.innerHTML = (se ? T('soloOnly', { s: '<span class="hm">' + SG.symHTML(se.sym) + '</span>' }) : T('soloNone')) + ' · <u>' + T('showAll') + '</u>';
@@ -851,7 +1027,7 @@
         var c = b.getAttribute('data-cat'), cc = cats();
         clearSymFocus();
         if (c === 'all') {
-          var present = {}; state.els.forEach(function (e) { present[e.cat] = true; });
+          var present = {}; shownEls().forEach(function (e) { present[e.cat] = true; });
           var all = CATS.every(function (k) { return cc[k] || !present[k]; });
           CATS.forEach(function (k) { cc[k] = !all; });
         } else cc[c] = !cc[c];
@@ -866,6 +1042,7 @@
     $('tSpin').onclick = function () { state.spin = !state.spin; if (viewer) viewer.setSpin(state.spin); syncToolbar(); };
     $('opacity').oninput = function () { state.opacityUser = +this.value; if (viewer) viewer.setPlaneOpacity(+this.value); };
     $('elBadge').onclick = function () {
+      if (state.subView) { exitSubView(); return; }
       if (state.symFocus || state.solo) { setSymFocus(0); return; }
       var cc = cats(); CATS.forEach(function (k) { cc[k] = true; });
       if (viewer) viewer.setCats(cc);
@@ -879,7 +1056,6 @@
       var ex = this.value ? exampleById(this.value) : null;
       selectGroup(state.n, { example: ex, resetView: true, keepTab: true });
     };
-    $('wySel').onchange = function () { state.wy = +this.value; state.marked = -1; renderSliders(); rebuildAtoms(); };
     $('motifChk').onchange = function () { state.motif = this.checked; state.marked = -1; rebuildAtoms(); };
     $('quizBtn').onclick = function () { if (state.quiz) endQuiz(); else startQuiz(); };
     $('themeBtn').onclick = function () {
@@ -966,7 +1142,7 @@
         }
         if (viewer.hiId !== state.selEl) viewer.highlight(state.selEl);
       } else {
-        var e = state.els[p.id]; if (!e) return;
+        var e = shownEls()[p.id]; if (!e) return;
         html = '<span class="hm">' + SG.symHTML(e.sym) + '</span> ' + elName(e) + ' · ' + e.loc;
         if (viewer.hiId !== p.id) viewer.highlight(p.id);
       }
@@ -977,14 +1153,14 @@
       tip.style.top = Math.min(y, r.height - tip.offsetHeight - 20) + 'px';
     };
     viewer.onPickAtom = function (id) { state.marked = state.marked === id ? -1 : id; updateMarks(); };
-    viewer.onPickElement = function (id) { if (!(state.quiz && !state.quiz.hint)) revealRow(id); };
+    viewer.onPickElement = function (id) { if (!(state.quiz && !state.quiz.hint) && !state.subView) revealRow(id); };
   }
 
   // ================================================================ quiz
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function startQuiz() {
     state.quiz = { right: 0, total: 0, hint: false, done: false, first: true, tried: {} };
-    clearSymFocus();
+    exitSubView(); clearSymFocus();
     document.body.classList.add('quiz');
     $('quizBtn').textContent = T('endQuiz'); $('quizBtn').classList.add('on');
     nextQuestion();
