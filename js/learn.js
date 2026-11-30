@@ -26,7 +26,9 @@
   /**
    * A button for an action in the 3D view: { ex: example id | n: group, k: part of the symbol to show alone,
    * play: element symbol to animate (dir: its direction; cen: add that centring vector, e.g. the other glide of
-   * an e plane), only: show that element alone (no element: none), shift: translation to animate, look: 'a' | 'b' | 'c' }
+   * an e plane), only: show that element alone (no element: none), shift: translation to animate, inv: centre of an
+   * inversion to animate, look: 'a' | 'b' | 'c', cats: kinds of element to show, sub: [kind, number] of a maximal
+   * subgroup whose elements to show, wy (+ xyz): put the test atom on that Wyckoff position }
    */
   function ACT(act, html, cls) {
     acts.push(act);
@@ -131,8 +133,8 @@
         L('three entries of 2, m and glide planes → <b>orthorhombic</b>: ', '2・m・映進面だけが3つ → <b>直方</b>：') + GO(62) + ', ' + GO(63),
         L('one entry → <b>monoclinic</b>: ', '1つだけ → <b>単斜</b>：') + GO(14) + ', ' + GO(15) + L('; just 1 or ' + hm('-1') + ' → <b>triclinic</b>: ', '。1 か ' + hm('-1') + ' だけなら<b>三斜</b>：') + GO(1) + ', ' + GO(2)
       ].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
-      P(L(hm('P4_132') + ' begins with a 4 but is cubic: the order of the checks matters. Try it in the practice (step 8).',
-          hm('P4_132') + ' は 4 で始まりますが立方晶系です。確かめる順番が大切です。ステップ 8 の練習で試せます。'));
+      P(L(hm('P4_132') + ' begins with a 4 but is cubic: the order of the checks matters. Try it in the practice (step 10).',
+          hm('P4_132') + ' は 4 で始まりますが立方晶系です。確かめる順番が大切です。ステップ 10 の練習で試せます。'));
   }
 
   function rowsHTML(rows) {
@@ -209,6 +211,66 @@
       P(L('The <i>Reading the symbol</i> panel below works all this out for the group on display.', '下の「記号の読み方」パネルは、表示中の空間群についてこれらをすべて示します。'));
   }
 
+  function stepWyckoff(api) {
+    var g = api.getGroup(136), list = SG.wyParsed(g), at = { a: 'Ti', f: 'O' }, idx = {};
+    var rows = list.map(function (wp, i) {
+      idx[wp.letter] = i;
+      var ss = SG.siteSymmetry(g, SG.wyckoffPoint(g, i, [0.1371, 0.2633, 0.3859]));
+      return '<tr' + (at[wp.letter] ? ' class="on"' : '') + '><td>' + wp.mult + it(wp.letter) + '</td><td>' + hm(ss.pg) + '</td><td class="mono">' +
+        SG.opString(wp.M, wp.v) + '</td><td class="c">' + wp.free.length + '</td><td>' + (at[wp.letter] || '') + '</td></tr>';
+    }).join('');
+    return P(L('Applying the operations of a space group to one point gives a set of equivalent points. The kind of set is a <b>Wyckoff position</b>, written as its multiplicity (the number of points per cell) and a letter, such as 4' + it('f') + '.',
+               '空間群の対称操作を1つの点に施すと、等価な点の組ができます。この組の種類を<b>ワイコフ位置</b>といい、多重度（単位胞あたりの点の数）とアルファベット1文字で 4' + it('f') + ' のように表します。')) +
+      UL([L('<b>General position</b>: a point on no symmetry element. It has as many copies as there are operations per cell (16 in rutile), and ' + it('x') + ', ' + it('y') + ', ' + it('z') + ' can all be chosen: 3 degrees of freedom.',
+            '<b>一般位置</b>：対称要素の上にない点。単位胞あたりの対称操作の数だけコピーができ（ルチルでは 16）、' + it('x') + ', ' + it('y') + ', ' + it('z') + ' をすべて自由に選べます（自由度 3）。'),
+          L('<b>Special positions</b>: points on symmetry elements. Some operations leave such a point where it is, so copies coincide and there are fewer of them: multiplicity × order of the site symmetry = number of general positions (4' + it('f') + ': 4 × 4 = 16).',
+            '<b>特殊位置</b>：対称要素の上の点。いくつかの操作で自分自身に移るので、コピーが重なって数が減ります。多重度 × サイト対称の位数 ＝ 一般位置の数（4' + it('f') + ' なら 4 × 4 = 16）。'),
+          L('<b>Degrees of freedom</b>: on a special position, symmetry fixes some of the coordinates — two remain free on a mirror plane, one on a rotation axis, none where axes cross or at a centre of symmetry.',
+            '<b>自由度</b>：特殊位置では、対称性が座標の一部を決めてしまいます。鏡映面の上なら 2、回転軸の上なら 1、軸の交点や対称心では 0 です。')], 'lul') +
+      '<div class="gtw"><table class="ltable lwy"><thead><tr><th>' + L('Position', '位置') + '</th><th>' + L('Site sym.', 'サイト対称') + '</th><th>' +
+        L('Coordinates', '座標') + '</th><th class="c">' + L('Free', '自由度') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="lcap">' + L('The Wyckoff positions of ' + hm('P4_2/mnm') + '. Letters run from ' + it('a') + ' upwards; the general position takes the last one.',
+                             hm('P4_2/mnm') + ' のワイコフ位置。文字は ' + it('a') + ' から順に振られ、一般位置が最後の文字です。') + '</p>' +
+      '<div class="lact"><span class="lal">' + L('Test atom:', '試験原子：') + '</span>' +
+        PLAY({ n: 136, wy: idx.k, xyz: [0.14, 0.22, 0.09] }, '16' + it('k')) +
+        PLAY({ n: 136, wy: idx.f, xyz: [0.3, 0.3, 0] }, '4' + it('f') + ' (' + it('x') + ', ' + it('x') + ', 0)') +
+        PLAY({ n: 136, wy: idx.a }, '2' + it('a')) + '</div>' +
+      P(L('Then move the sliders in the <i>Structure</i> panel: only the free coordinates can be changed, and all copies move together.',
+          'そのあと「構造」パネルのスライダーを動かしてみてください。動かせるのは自由な座標だけで、コピーがいっしょに動きます。')) +
+      P(L('In rutile, Ti is on 2' + it('a') + ' (no freedom) and O on 4' + it('f') + ' with ' + it('x') + ' = 0.305 — the only coordinate that had to be measured. With the lattice constants ' + a + ' and ' + c + ', three numbers fix the whole structure.',
+          'ルチルでは Ti が 2' + it('a') + '（自由度 0）、O が 4' + it('f') + ' にあり、実験で決める座標は O の ' + it('x') + ' = 0.305 だけです。格子定数 ' + a + ', ' + c + ' と合わせて、3 つの数で構造全体が決まります。') + ' ' + SEE('rutile'));
+  }
+
+  function stepSub() {
+    return P(L('When a crystal loses part of its symmetry — in a phase transition, when atoms order, or when one element replaces another — its space group becomes a <b>subgroup</b> of the old one. A largest proper subgroup, with nothing in between, is a <b>maximal subgroup</b>, and every maximal subgroup is of one of two kinds (Hermann\'s theorem):',
+               '結晶が対称性の一部を失うと（相転移、原子の規則配列、元素の置換など）、その空間群は元の空間群の<b>部分群</b>になります。間に別の部分群をはさまない最大の部分群を<b>極大部分群</b>といい、どれも次の2種類のどちらかです（ヘルマンの定理）。')) +
+      '<div class="lcard"><div class="lch"><span class="sgi t">t</span>' + L('<b>t-subgroup</b> (translationengleiche: same translations)', '<b>t-部分群</b>（translationengleiche：並進が同じ）') + '</div>' +
+        P(L('All translations stay; the point group (crystal class) is lowered. Diamond ' + hm('Fd-3m') + ' → sphalerite ' + hm('F-43m') + ', index 2: when Zn and S take turns on the carbon sites, the centres of symmetry are lost.',
+            '並進はすべて残り、点群（晶族）が下がります。ダイヤモンド ' + hm('Fd-3m') + ' → 閃亜鉛鉱 ' + hm('F-43m') + '（指数 2）：炭素の位置を Zn と S が交互に占めると、対称心がなくなります。')) +
+        '<div class="lact">' + PLAY({ ex: 'diamond', play: '-1', only: 1 }, L('inversion in diamond', 'ダイヤモンドで反転')) +
+          PLAY({ ex: 'zns', inv: [0.125, 0.125, 0.125], only: 1 }, L('the same in ZnS', 'ZnS で同じ反転')) +
+          ACT({ ex: 'diamond', cats: ['rotoinv', 'inv'] }, '<span class="pl" aria-hidden="true">◐</span><span>' +
+            L('rotoinversion axes and centres of diamond', 'ダイヤモンドの回反軸と対称心') + '</span>') +
+          ACT({ ex: 'diamond', cats: ['rotoinv', 'inv'], sub: ['t', 216] }, '<span class="pl" aria-hidden="true">◐</span><span>' +
+            L('those left in ' + hm('F-43m'), 'そのうち ' + hm('F-43m') + ' に残るもの') + '</span>') + '</div></div>' +
+      '<div class="lcard"><div class="lch"><span class="sgi k">k</span>' + L('<b>k-subgroup</b> (klassengleiche: same class)', '<b>k-部分群</b>（klassengleiche：晶族が同じ）') + '</div>' +
+        P(L('The point group stays; some translations are lost — centring disappears, or the cell grows. Copper ' + hm('Fm-3m') + ' → Cu<sub>3</sub>Au ' + hm('Pm-3m') + ', index 4: with Au on the corners and Cu on the face centres, the centring shifts such as (½, ½, 0) no longer map the crystal onto itself.',
+            '点群は同じで、並進の一部が失われます（中心化がなくなる、または単位胞が大きくなる）。銅 ' + hm('Fm-3m') + ' → Cu<sub>3</sub>Au ' + hm('Pm-3m') + '（指数 4）：頂点を Au、面心を Cu が占めると、(½, ½, 0) などの中心化の並進で結晶が重ならなくなります。')) +
+        '<div class="lact">' + PLAY({ ex: 'cu', shift: [0.5, 0.5, 0], only: 1 }, L('shift in copper', '銅で並進')) +
+          PLAY({ ex: 'cu3au', shift: [0.5, 0.5, 0], only: 1 }, L('the same in Cu<sub>3</sub>Au', 'Cu<sub>3</sub>Au で同じ並進')) +
+          ACT({ ex: 'cu', sub: ['k', 221] }, '<span class="pl" aria-hidden="true">◐</span><span>' +
+            L('elements of ' + hm('Pm-3m') + ' in copper', '銅の中に ' + hm('Pm-3m') + ' の要素') + '</span>') + '</div></div>' +
+      P(L('The <b>index</b> says how many times smaller the subgroup is: t2 keeps half of the kinds of operation, k4 a quarter of the translations.',
+          '<b>指数</b>は、部分群が元の群の何分の1かを表します。t2 なら操作の種類が半分に、k4 なら並進が 1/4 になります。')) +
+      '<h4>' + L('Step by step: CuAu', '段階的に下がる例：CuAu') + '</h4>' +
+      '<div class="lchain">' + GO(225) + ' <span class="sgi t">t3</span> ' + GO(139) + ' <span class="sgi k">k2</span> ' + GO(123) + '</div>' +
+      P(L('In CuAu the Cu and Au atoms form alternate layers: the cube becomes tetragonal (t3), then the body centring is lost (k2). ', 'CuAu では Cu と Au が層状に交互に並びます。立方体が正方晶になり（t3）、さらに体心の並進がなくなります（k2）。') +
+        SEE('cu') + SEE('cuau')) +
+      P(L('The change from β- to α-quartz at 573 °C is t2 as well: ', '573 °C での β石英から α石英への転移も t2 です：') + GO(180) + ' → ' + GO(154) + ' ' + SEE('bquartz') + SEE('quartz')) +
+      P(L('The <i>Subgroups and supergroups</i> panel lists the maximal subgroups and minimal supergroups of the group on display; ◐ shows the elements of a subgroup in 3D.',
+          '「部分群と超群」パネルに、表示中の空間群の極大部分群と極小超群があります。◐ で部分群の対称要素を 3D に表示できます。'));
+  }
+
   // ---------------------------------------------------------------- practice
   function newQuestion() {
     var si = Math.floor(Math.random() * 7), r = RANGES[si], n;
@@ -272,11 +334,13 @@
     { t: ['Axes', '軸の記号'], f: stepAxes },
     { t: ['Planes', '面の記号'], f: stepPlanes },
     { t: ['Full and short symbols, point group', '短縮記号と点群'], f: stepShort },
+    { t: ['Wyckoff positions and degrees of freedom', 'ワイコフ位置と自由度'], f: stepWyckoff },
+    { t: ['Subgroups: t and k', '部分群：t と k'], f: stepSub },
     { t: ['Practice: read a symbol', '練習：記号を読む'], f: stepPractice }
   ];
 
   // ---------------------------------------------------------------- rendering
-  /** api: { show(action), go(n), guide(sectionId) } — supplied by app.js */
+  /** api: { show(action), go(n), guide(sectionId), getGroup(n) } — supplied by app.js */
   function render(box, api) {
     acts = [];
     var s = STEPS[st.step], last = STEPS.length - 1;
@@ -285,7 +349,7 @@
         '" aria-selected="' + (i === st.step) + '">' + (i + 1) + '</button>';
     }).join('') + '</div>' +
       '<h3 class="ltitle">' + L(s.t[0], s.t[1]) + '</h3>' +
-      '<div class="lbody">' + s.f() + '</div>' +
+      '<div class="lbody">' + s.f(api) + '</div>' +
       '<div class="lnav">' + (st.step > 0 ? '<button type="button" class="btn" data-step="' + (st.step - 1) + '">‹ ' + L('Back', '前へ') + '</button>' : '<span></span>') +
       '<span class="lcount">' + (st.step + 1) + ' / ' + STEPS.length + '</span>' +
       (st.step < last ? '<button type="button" class="btn on" data-step="' + (st.step + 1) + '">' + L('Next', '次へ') + ' ›</button>' : '<span></span>') + '</div>';

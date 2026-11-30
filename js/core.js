@@ -774,16 +774,17 @@
     }
     return null;
   }
-  /** Wyckoff position of the point x: {mult, letter, str, index} */
+  /** Wyckoff position of the point x: {mult, letter, str, index, site, t: values of its free parameters} */
   function identifyWyckoff(g, x) {
     var ss = siteSymmetry(g, x), list = wyParsed(g), sites = null;
     for (var i = list.length - 1; i >= 0; i--) {
       var wp = list[i];
       if (wp.mult !== ss.mult) continue;
-      if (i === 0) return { mult: wp.mult, letter: wp.letter, str: wp.str, index: 0, site: ss };
+      if (i === 0) return { mult: wp.mult, letter: wp.letter, str: wp.str, index: 0, site: ss, t: x.slice() };
       if (!sites) sites = orbitSites(g, x);
       for (var s = 0; s < sites.length; s++) {
-        if (solveOn(wp, sites[s].pos)) return { mult: wp.mult, letter: wp.letter, str: wp.str, index: i, site: ss };
+        var t = solveOn(wp, sites[s].pos);
+        if (t) return { mult: wp.mult, letter: wp.letter, str: wp.str, index: i, site: ss, t: t };
       }
     }
     return { mult: ss.mult, letter: '?', str: '', index: -1, site: ss };

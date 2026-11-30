@@ -319,6 +319,62 @@ body.quiz #pSym { display: none; }
 .lnav > :last-child { justify-self: end; }
 .lcount { font-size: 12px; color: var(--ink3); }
 body.quiz #pLearn { display: none; }
+.lcard { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 4px; margin: 0 0 10px; }
+.lch { display: flex; align-items: baseline; gap: 7px; margin-bottom: 4px; }
+.lcard p { margin-bottom: 4px; }
+.lchain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 15px; }
+.ltable .c { text-align: center; }
+.lwy td { padding-top: 2px; padding-bottom: 2px; }
+.lwy td.mono { font-size: 11.5px; }
+.lwy tr.on td { background: var(--hover); color: var(--ink); font-weight: 600; }
+
+/* subgroups and supergroups */
+body.quiz #pSub { display: none; }
+#pSub .lsub { margin-bottom: 8px; }
+.sgl { font-size: 11.5px; color: var(--ink3); margin: 8px 0 4px; }
+.sgchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.sgchip { display: inline-flex; align-items: baseline; gap: 5px; border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+  padding: 1px 9px 1px 4px; cursor: pointer; font-size: 13px; }
+.sgchip:hover { border-color: var(--accent); background: var(--hover); }
+.sgi { display: inline-block; min-width: 24px; padding: 0 4px; border-radius: 4px; font: 600 11px/1.6 var(--sans); text-align: center; color: #fff; }
+.sgi.t { background: var(--c4); }
+.sgi.k { background: var(--cm); color: #1b1300; }
+.sgme { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 10px 0 2px; padding: 6px 8px; border-radius: 8px;
+  background: var(--hover); font-size: 20px; }
+.sgme .hm { font-size: 22px; color: var(--sys); }
+.sgarr { color: var(--ink3); font-size: 14px; }
+.sgn { font-size: 11.5px; color: var(--ink3); }
+.sgrows { border-top: 1px solid var(--line); }
+.sgr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.sgr .go .hm { font-size: 15px; }
+.sgc { font-size: 11.5px; color: var(--ink2); }
+.sgr .sgv { margin-left: auto; align-self: center; }
+.ib.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.sgcells { flex-basis: 100%; padding-left: 31px; font-size: 11.5px; color: var(--ink3); line-height: 1.45; }
+.sgcell { white-space: nowrap; color: var(--ink2); }
+.sgcell i { font-family: var(--serif); }
+.sgo { color: var(--ink3); }
+.sgsep { color: var(--line); }
+.muted0 { color: var(--ink3); font-size: 12.5px; }
+.sgrows .muted0 { display: block; padding: 4px 0; }
+
+/* Wyckoff positions */
+.wytab { max-height: 228px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 2px; }
+.wyh, .wyr { display: grid; grid-template-columns: 46px 64px minmax(0, 1fr) 42px; gap: 6px; align-items: baseline; padding: 3px 8px; }
+.wyh { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--ink3); z-index: 1; }
+.wyh span:last-child, .wyr .wd { text-align: center; }
+.wyr { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; font-size: 13px; border-radius: 0; }
+.wyr + .wyr { border-top: 1px solid var(--line); }
+.wyr:hover { background: var(--hover); }
+.wyr.on { background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); }
+.wyr .wm i { font-family: var(--serif); }
+.wyr .wc { font: 12px var(--mono); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wyr .wg { font: 11px var(--sans); color: var(--ink3); }
+.wyr .wd { font-weight: 600; color: var(--accent); }
+.wyr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.readout .dof { font-size: 12.5px; color: var(--ink2); margin-top: 4px; }
+.readout .dof b { font: 600 13px var(--sans); color: var(--ink); }
+.atable td.fp { color: var(--ink2); }
 
 /* notation guide */
 dialog.guide { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 14px;

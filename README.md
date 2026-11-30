@@ -8,11 +8,12 @@ It was inspired by [The 32 Crystal Classes in 3D](https://crystalsymmetry.github
 
 ## Features
 
-- **Space-group basics** — the start page carries a short lesson in eight steps: what a space group is, how a symbol is built, the lattice letters, the crystal systems and their symmetry directions, the symbols of axes and planes, short symbols and point groups, and a practice round that asks for the crystal system and lattice of random symbols. Each step is shown in the 3D view with real structures — a rotation or glide of rock salt, quartz or diamond is played as an animation, and the parts of a symbol show their own elements.
+- **Space-group basics** — the start page carries a short lesson in ten steps: what a space group is, how a symbol is built, the lattice letters, the crystal systems and their symmetry directions, the symbols of axes and planes, short symbols and point groups, Wyckoff positions and their degrees of freedom, t- and k-subgroups, and a practice round that asks for the crystal system and lattice of random symbols. Each step is shown in the 3D view with real structures — a rotation or glide of rock salt, quartz or diamond is played as an animation, the parts of a symbol show their own elements, and the inversion of diamond or the centring shift of copper is played again on zinc blende or Cu₃Au, where it no longer maps the crystal onto itself.
 - **A gallery of 50 real crystal structures** — the start page opens on rock salt in the 3D view, above a row of cards with a small 3D picture of every structure: diamond, α-quartz, rutile, perovskite, calcite, garnet, urea and others. Clicking the *Real structures* tab a second time opens all 50 as a grid, and the page title leads back to the start.
 - **All 230 space groups** — pick one from the crystal-system tabs (grouped by point group), search by number or symbol (`62`, `Pnma`, `P21/c`, `D2h`), or step through with the ← → keys.
 - **Symmetry elements in 3D** — rotation axes, screw axes (dashed), rotoinversion axes, mirror planes, glide planes (dashed edge, with an arrow for the glide vector) and inversion centres. Each kind can be switched on and off, labelled, and viewed along the axis or edge-on.
-- **General and special positions** — move a test atom with the x, y, z sliders and all equivalent positions follow; on a symmetry element the copies merge. Any of the 1731 Wyckoff positions can be selected, with its multiplicity and site symmetry.
+- **General and special positions** — move a test atom with the x, y, z sliders and all equivalent positions follow; on a symmetry element the copies merge. A table lists the Wyckoff positions of the group with multiplicity, site symmetry, coordinates and degrees of freedom; clicking one puts the test atom there, and only its free coordinates can be moved. For real structures, the atom table marks the free coordinates and counts the free parameters of the structure (lattice constants + coordinates).
+- **Subgroups and supergroups** — every group lists its maximal t-subgroups (same translations, lower point group) and maximal non-isomorphic k-subgroups (same point group; IIa: centring lost, IIb: larger cell) with index, number of conjugates and the cell of the subgroup, and its minimal supergroups. ◐ shows the symmetry elements of a t- or IIa-subgroup in the 3D view in place of those of the group.
 - **Animated symmetry operations** — click an operation (or the ▶ of a symmetry element) and a copy of the structure is carried continuously onto the original by the screw motion, reflection, inversion and so on.
 - **Reading the symbol** — every symbol is taken apart: the lattice letter, and for each symmetry direction the axis along it and the plane perpendicular to it, with their screw and glide shifts and the other elements that share the direction. Clicking a direction shows only its elements in 3D, seen along it or with its planes edge-on. The panel also derives the short symbol, the point group and the meaning of the Schoenflies symbol.
 - **Notation guide** — the *Notation* button explains how space-group symbols are written: the lattice letters P, A, B, C, I, F and R (with drawings, and why R occurs only in the trigonal system), the 14 Bravais lattices, the symmetry directions of each crystal system, the symbols of the symmetry elements, full and short symbols, which element a symbol names, reading the point group, and Schoenflies symbols.
@@ -60,13 +61,15 @@ All paths are relative, so the repository can have any name.
 | `js/learn.js` | The lesson on the start page (English and Japanese) |
 | `js/examples.js` | Example crystal structures |
 | `data/spacegroups.js` | Symmetry operations, symbols and Wyckoff positions of the 230 space groups (generated) |
-| `tools/build_data.py` | Generator for the file above |
+| `data/subgroups.js` | Maximal t- and k-subgroups of the 230 space groups (generated) |
+| `tools/build_data.py`, `tools/build_subgroups.py` | Generators for the two files above |
 | `vendor/three.min.js` | three.js r149 |
 
 ## About the data
 
 - **Settings.** Every group is shown in the standard setting of ITA: unique axis b for monoclinic groups, origin choice 2 where two origins exist, and hexagonal axes for rhombohedral groups. Other settings are not available.
 - **Sources.** Symmetry operations and symbols come from the Hall-symbol database of [spglib](https://spglib.readthedocs.io/), and Wyckoff positions from the tables of [PyXtal](https://github.com/MaterSim/PyXtal). The generator cross-checks the two: the general positions must agree, and the orbit of every special position must have the listed multiplicity.
+- **Subgroups.** `tools/build_subgroups.py` derives the maximal subgroups from the operations in `data/spacegroups.js`: t-subgroups from the maximal subgroups of the point group, k-subgroups from the maximal invariant sublattices (index 2, 3, 4, 8 and 9 are searched) and every consistent choice of translation parts. Subgroups conjugate under the group form one entry. spglib names the type of each and gives the basis and origin of its cell, and the generator checks that the operations, written in that basis and origin, are exactly those of the type in the setting used here. Isomorphic subgroups (type IIc) are not listed.
 - **Computed in the browser.** The positions of the symmetry elements, their screw and glide components, the glide-plane names (a, b, c, n, d, e, g) and the site symmetries are derived from the operations at run time.
 - **Example structures.** Lattice parameters and atomic coordinates are rounded literature values, checked so that bond lengths and coordination numbers match the known ones. Use the original papers or a structure database when exact values matter.
 - **Lattice parameters of the general view** are arbitrary values that satisfy the constraints of the crystal system.
@@ -83,6 +86,7 @@ All paths are relative, so the repository can have any name.
 pip install spglib numpy
 curl -LO https://raw.githubusercontent.com/MaterSim/PyXtal/master/pyxtal/database/wyckoff_list.csv
 python tools/build_data.py wyckoff_list.csv
+python tools/build_subgroups.py      # after build_data.py; takes a few minutes
 ```
 
 ## Credits
